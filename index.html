@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+    <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -1341,6 +1341,7 @@
             </div>
 
             <form onsubmit="submitInvoice(event)" class="flex flex-col flex-1 overflow-hidden">
+                <input type="hidden" id="inv-edit-id">
                 <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
@@ -1455,8 +1456,7 @@
 
                 <div class="px-5 sm:px-6 py-4 border-t border-lilac-100 bg-lilac-50/80 flex gap-2 shrink-0">
                     <button type="button" onclick="closeModal('modal-invoice')" class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-bold cursor-pointer">Batal</button>
-                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-sm font-bold shadow-xs cursor-pointer">Simpan & Terbitkan Invoice</button>
-                </div>
+                    button type="submit" id="inv-submit-btn" class="flex-1 py-2.5 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-sm font-bold shadow-xs cursor-pointer">Simpan & Terbitkan Invoice</button>
             </form>
         </div>
     </div>
@@ -4224,50 +4224,89 @@ onAuthStateChanged(auth, async (user) => {
             return false;
         }
 
-        function openInvoiceModal() {
-            if (window.state.customers.length === 0) {
-                showToast('Tambahkan minimal 1 customer terlebih dahulu.', 'error');
-                openCustomerModal();
-                return;
-            }
-            if (window.state.inventory.length === 0) {
-                showToast('Tambahkan minimal 1 produk/buku di Inventory terlebih dahulu.', 'error');
-                openProductModal();
-                return;
-            }
+        function openInvoiceModal(invId = null) {
+    if (window.state.customers.length === 0) {
+        showToast('Tambahkan minimal 1 customer terlebih dahulu.', 'error');
+        openCustomerModal();
+        return;
+    }
+    if (window.state.inventory.length === 0) {
+        showToast('Tambahkan minimal 1 produk/buku di Inventory terlebih dahulu.', 'error');
+        openProductModal();
+        return;
+    }
 
-            document.getElementById('inv-number').value = `INV-NQ-${String(window.state.invoices.length + 1).padStart(4, '0')}`;
-            document.getElementById('inv-date').value = todayStr();
-            document.getElementById('inv-shipping').value = 0;
-            document.getElementById('inv-discount').value = 0;
-            document.getElementById('inv-use-deposit').value = 0;
-            document.getElementById('inv-initial-pay').value = 0;
-            document.getElementById('inv-notes').value = '';
+    const editIdEl = document.getElementById('inv-edit-id');
+    const titleEl = document.querySelector('#modal-invoice h3');
+    const submitBtn = document.getElementById('inv-submit-btn');
+    const custSelect = document.getElementById('inv-customer');
+    const accSelect = document.getElementById('inv-initial-account');
+    const container = document.getElementById('inv-items-container');
 
-            populateCourierSelect('inv-courier', 'Wahana');
+    custSelect.innerHTML = window.state.customers.map(c => {
+        const label = c.tier === 'MEMBER'
+            ? 'Member / Reseller'
+            : c.tier === 'RESELLER_CUSTOMER'
+                ? `Cust Reseller: ${c.resellerName || '-'}`
+                : 'Reguler';
+        return `<option value="${c.id}">${c.name} (${label})</option>`;
+    }).join('');
 
-            const custSelect = document.getElementById('inv-customer');
-            custSelect.innerHTML = window.state.customers.map(c => {
-                const label = c.tier === 'MEMBER'
-                    ? 'Member / Reseller'
-                    : c.tier === 'RESELLER_CUSTOMER'
-                        ? `Cust Reseller: ${c.resellerName || '-'}`
-                        : 'Reguler';
-                return `<option value="${c.id}">${c.name} (${label})</option>`;
-            }).join('');
+    accSelect.innerHTML = window.state.accounts.length > 0
+        ? window.state.accounts.map(a => `<option value="${a.id}">${a.name} (${formatRp(a.balance)})</option>`).join('')
+        : `<option value="">Belum ada rekening</option>`;
 
-            const accSelect = document.getElementById('inv-initial-account');
-            accSelect.innerHTML = window.state.accounts.length > 0
-                ? window.state.accounts.map(a => `<option value="${a.id}">${a.name} (${formatRp(a.balance)})</option>`).join('')
-                : `<option value="">Belum ada rekening</option>`;
+    container.innerHTML = '';
 
-            const container = document.getElementById('inv-items-container');
-            container.innerHTML = '';
-            addInvoiceItemRow();
-            onInvoiceCustomerChange();
-            document.getElementById('modal-invoice').classList.remove('hidden');
+    const editingInv = invId ? window.state.invoices.find(i => i.id === invId) : null;
+
+    if (editingInv) {
+        if (editIdEl) editIdEl.value = editingInv.id;
+        if (titleEl) titleEl.textContent = `Edit Invoice — ${editingInv.invoiceNumber}`;
+        if (submitBtn) submitBtn.textContent = 'Simpan Perubahan Invoice';
+
+        document.getElementById('inv-number').value = editingInv.invoiceNumber || '';
+        document.getElementById('inv-date').value = editingInv.date || todayStr();
+
+        if (editingInv.customerId && window.state.customers.some(c => c.id === editingInv.customerId)) {
+            custSelect.value = editingInv.customerId;
         }
 
+        onInvoiceCustomerChange();
+
+        document.getElementById('inv-cust-phone').value = editingInv.customerPhone || document.getElementById('inv-cust-phone').value;
+        document.getElementById('inv-cust-address').value = editingInv.customerAddress || document.getElementById('inv-cust-address').value;
+        populateCourierSelect('inv-courier', editingInv.courier || 'Wahana');
+        document.getElementById('inv-shipping').value = Number(editingInv.shipping) || 0;
+        document.getElementById('inv-discount').value = Number(editingInv.discount) || 0;
+        document.getElementById('inv-use-deposit').value = Number(editingInv.depositUsed) || 0;
+        document.getElementById('inv-initial-pay').value = Number(editingInv.paidAmount) || 0;
+        document.getElementById('inv-notes').value = editingInv.notes || '';
+
+        const invItems = Array.isArray(editingInv.items) && editingInv.items.length > 0 ? editingInv.items : [null];
+        invItems.forEach(it => addInvoiceItemRow(it));
+        recalcInvoiceTotals();
+    } else {
+        if (editIdEl) editIdEl.value = '';
+        if (titleEl) titleEl.textContent = 'Buat Invoice Baru — Naqiya';
+        if (submitBtn) submitBtn.textContent = 'Simpan & Terbitkan Invoice';
+
+        document.getElementById('inv-number').value = `INV-NQ-${String(window.state.invoices.length + 1).padStart(4, '0')}`;
+        document.getElementById('inv-date').value = todayStr();
+        document.getElementById('inv-shipping').value = 0;
+        document.getElementById('inv-discount').value = 0;
+        document.getElementById('inv-use-deposit').value = 0;
+        document.getElementById('inv-initial-pay').value = 0;
+        document.getElementById('inv-notes').value = '';
+
+        populateCourierSelect('inv-courier', 'Wahana');
+        addInvoiceItemRow();
+        onInvoiceCustomerChange();
+    }
+
+    document.getElementById('modal-invoice').classList.remove('hidden');
+    safeIcons();
+}
         function onInvoiceCustomerChange() {
             const cust = getSelectedInvoiceCustomer();
             if (!cust) return;
@@ -4300,45 +4339,66 @@ onAuthStateChanged(auth, async (user) => {
             recalcInvoiceTotals();
         }
 
-        function addInvoiceItemRow() {
-            const container = document.getElementById('inv-items-container');
-            const row = document.createElement('div');
-            row.className = 'inv-item-row grid grid-cols-12 gap-2 items-center bg-lilac-50/40 p-2.5 rounded-xl border border-lilac-200/70';
+        function addInvoiceItemRow(presetItem = null) {
+    const container = document.getElementById('inv-items-container');
+    const row = document.createElement('div');
+    row.className = 'inv-item-row grid grid-cols-12 gap-2 items-center bg-lilac-50/40 p-2.5 rounded-xl border border-lilac-200/70';
 
-            const prodOpts = window.state.inventory.map(p =>
-                `<option value="${p.id}">${p.name} (Stok: ${p.stock})</option>`
-            ).join('');
+    const prodOpts = window.state.inventory.map(p =>
+        `<option value="${p.id}">${p.name} (Stok: ${p.stock})</option>`
+    ).join('');
 
-            row.innerHTML = `
-                <div class="col-span-12 sm:col-span-4">
-                    <select onchange="onInvoiceRowProductOrQtyChange(this)" class="inv-row-prod w-full px-2.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs font-bold outline-none">${prodOpts}</select>
-                    <p class="inv-row-tier-hint text-[10px] text-lilac-700 font-semibold mt-0.5 truncate"></p>
-                </div>
-                <div class="col-span-3 sm:col-span-1">
-                    <input type="number" min="1" value="1" oninput="onInvoiceRowProductOrQtyChange(this)" class="inv-row-qty w-full px-1.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs text-center font-bold outline-none" title="Qty">
-                </div>
-                <div class="col-span-3 sm:col-span-2">
-                    <input type="number" min="0" value="0" oninput="recalcInvoiceRowNet(this)" class="inv-row-reg w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold outline-none" title="Harga Normal">
-                </div>
-                <div class="col-span-4 sm:col-span-2 flex gap-1">
-                    <select onchange="recalcInvoiceRowNet(this)" class="inv-row-disc-mode px-1 py-1.5 rounded-lg border border-lilac-200 bg-lilac-50 text-[11px] font-bold outline-none">
-                        <option value="PERCENT">%</option>
-                        <option value="NOMINAL">Rp</option>
-                    </select>
-                    <input type="number" min="0" step="any" value="0" oninput="recalcInvoiceRowNet(this)" class="inv-row-disc-val w-full px-1.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs font-bold outline-none" title="Diskon Reseller">
-                </div>
-                <div class="col-span-10 sm:col-span-2 text-right">
-                    <span class="inv-row-net text-xs font-extrabold text-lilac-900">Rp 0</span>
-                </div>
-                <div class="col-span-2 sm:col-span-1 text-right">
-                    <button type="button" onclick="this.closest('.inv-item-row').remove(); recalcInvoiceTotals();" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                </div>
-            `;
-            container.appendChild(row);
-            applyProductAndQtyTierToInvoiceRow(row);
-            safeIcons();
+    row.innerHTML = `
+        <div class="col-span-12 sm:col-span-4">
+            <select onchange="onInvoiceRowProductOrQtyChange(this)" class="inv-row-prod w-full px-2.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs font-bold outline-none">${prodOpts}</select>
+            <p class="inv-row-tier-hint text-[10px] text-lilac-700 font-semibold mt-0.5 truncate"></p>
+        </div>
+        <div class="col-span-3 sm:col-span-1">
+            <input type="number" min="1" value="1" oninput="onInvoiceRowProductOrQtyChange(this)" class="inv-row-qty w-full px-1.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs text-center font-bold outline-none" title="Qty">
+        </div>
+        <div class="col-span-3 sm:col-span-2">
+            <input type="number" min="0" value="0" oninput="recalcInvoiceRowNet(this)" class="inv-row-reg w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold outline-none" title="Harga Normal">
+        </div>
+        <div class="col-span-4 sm:col-span-2 flex gap-1">
+            <select onchange="recalcInvoiceRowNet(this)" class="inv-row-disc-mode px-1 py-1.5 rounded-lg border border-lilac-200 bg-lilac-50 text-[11px] font-bold outline-none">
+                <option value="PERCENT">%</option>
+                <option value="NOMINAL">Rp</option>
+            </select>
+            <input type="number" min="0" step="any" value="0" oninput="recalcInvoiceRowNet(this)" class="inv-row-disc-val w-full px-1.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs font-bold outline-none" title="Diskon Reseller">
+        </div>
+        <div class="col-span-10 sm:col-span-2 text-right">
+            <span class="inv-row-net text-xs font-extrabold text-lilac-900">Rp 0</span>
+        </div>
+        <div class="col-span-2 sm:col-span-1 text-right">
+            <button type="button" onclick="this.closest('.inv-item-row').remove(); recalcInvoiceTotals();" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>
+    `;
+    container.appendChild(row);
+
+    if (presetItem) {
+        const prodSelect = row.querySelector('.inv-row-prod');
+        if (presetItem.productId && window.state.inventory.some(p => p.id === presetItem.productId)) {
+            prodSelect.value = presetItem.productId;
         }
+        row.querySelector('.inv-row-qty').value = Math.max(1, Number(presetItem.qty) || 1);
+        applyProductAndQtyTierToInvoiceRow(row);
+        if (presetItem.regularPrice !== undefined) {
+            row.querySelector('.inv-row-reg').value = Number(presetItem.regularPrice) || 0;
+        }
+        if (presetItem.discountMode) {
+            row.querySelector('.inv-row-disc-mode').value = presetItem.discountMode;
+        }
+        if (presetItem.discountValue !== undefined) {
+            row.querySelector('.inv-row-disc-val').value = Number(presetItem.discountValue) || 0;
+        }
+        row.querySelector('.inv-row-tier-hint').textContent = 'Nilai tersimpan pada invoice';
+        recalcInvoiceRowNet(row.querySelector('.inv-row-reg'));
+    } else {
+        applyProductAndQtyTierToInvoiceRow(row);
+    }
 
+    safeIcons();
+}
         function onInvoiceRowProductOrQtyChange(el) {
             const row = el.closest('.inv-item-row');
             applyProductAndQtyTierToInvoiceRow(row);
@@ -4423,148 +4483,190 @@ onAuthStateChanged(auth, async (user) => {
         }
 
         function submitInvoice(e) {
-            e.preventDefault();
-            const cust = getSelectedInvoiceCustomer();
-            if (!cust) return;
+    e.preventDefault();
+    const cust = getSelectedInvoiceCustomer();
+    if (!cust) return;
 
-            const invNumber = document.getElementById('inv-number').value.trim();
-            const date = document.getElementById('inv-date').value;
-            const courier = document.getElementById('inv-courier').value;
-            const shipping = Number(document.getElementById('inv-shipping').value) || 0;
-            const discount = Number(document.getElementById('inv-discount').value) || 0;
-            const depositUsed = Number(document.getElementById('inv-use-deposit').value) || 0;
-            const initialPay = Number(document.getElementById('inv-initial-pay').value) || 0;
-            const initialAccId = document.getElementById('inv-initial-account').value;
-            const notes = document.getElementById('inv-notes').value.trim();
-            const phoneInput = document.getElementById('inv-cust-phone').value.trim();
-            const addressInput = document.getElementById('inv-cust-address').value.trim();
+    const editId = (document.getElementById('inv-edit-id')?.value || '').trim();
+    const existingIdx = editId ? window.state.invoices.findIndex(i => i.id === editId) : -1;
+    const existingInv = existingIdx !== -1 ? window.state.invoices[existingIdx] : null;
 
-            const items = [];
-            let subtotal = 0;
+    const invNumber = document.getElementById('inv-number').value.trim();
+    const date = document.getElementById('inv-date').value;
+    const courier = document.getElementById('inv-courier').value;
+    const shipping = Number(document.getElementById('inv-shipping').value) || 0;
+    const discount = Number(document.getElementById('inv-discount').value) || 0;
+    const depositUsed = Number(document.getElementById('inv-use-deposit').value) || 0;
+    const initialPay = Number(document.getElementById('inv-initial-pay').value) || 0;
+    const initialAccId = document.getElementById('inv-initial-account').value;
+    const notes = document.getElementById('inv-notes').value.trim();
+    const phoneInput = document.getElementById('inv-cust-phone').value.trim();
+    const addressInput = document.getElementById('inv-cust-address').value.trim();
 
-            document.querySelectorAll('.inv-item-row').forEach(row => {
-                const prodId = row.querySelector('.inv-row-prod').value;
-                const prod = window.state.inventory.find(p => p.id === prodId);
-                const qty = Number(row.querySelector('.inv-row-qty').value) || 0;
-                const regularPrice = Number(row.querySelector('.inv-row-reg').value) || 0;
-                const discountMode = row.querySelector('.inv-row-disc-mode').value;
-                const discountValue = Number(row.querySelector('.inv-row-disc-val').value) || 0;
-                const netPrice = Number(row.dataset.netPrice) || 0;
+    const items = [];
+    let subtotal = 0;
 
-                if (prod && qty > 0) {
-                    const rowSub = qty * netPrice;
-                    subtotal += rowSub;
-                    const baseCost = Number(prod.baseCost) || 0;
-                    const shippingCost = Number(prod.shippingCost) || 0;
+    document.querySelectorAll('.inv-item-row').forEach(row => {
+        const prodId = row.querySelector('.inv-row-prod').value;
+        const prod = window.state.inventory.find(p => p.id === prodId);
+        const qty = Number(row.querySelector('.inv-row-qty').value) || 0;
+        const regularPrice = Number(row.querySelector('.inv-row-reg').value) || 0;
+        const discountMode = row.querySelector('.inv-row-disc-mode').value;
+        const discountValue = Number(row.querySelector('.inv-row-disc-val').value) || 0;
+        const netPrice = Number(row.dataset.netPrice) || 0;
 
-                    items.push({
-                        productId: prod.id,
-                        name: prod.name,
-                        qty,
-                        regularPrice,
-                        discountMode,
-                        discountValue,
-                        price: netPrice,
-                        baseCost,
-                        shippingCost,
-                        costPrice: baseCost + shippingCost,
-                        subtotal: rowSub
-                    });
-                }
+        if (prod && qty > 0) {
+            const rowSub = qty * netPrice;
+            subtotal += rowSub;
+            const baseCost = Number(prod.baseCost) || 0;
+            const shippingCost = Number(prod.shippingCost) || 0;
+
+            items.push({
+                productId: prod.id,
+                name: prod.name,
+                qty,
+                regularPrice,
+                discountMode,
+                discountValue,
+                price: netPrice,
+                baseCost,
+                shippingCost,
+                costPrice: baseCost + shippingCost,
+                subtotal: rowSub
             });
+        }
+    });
 
-            if (items.length === 0) {
-                showToast('Tambahkan minimal 1 item barang.', 'error');
-                return;
+    if (items.length === 0) {
+        showToast('Tambahkan minimal 1 item barang.', 'error');
+        return;
+    }
+
+    // Rollback efek stok & deposit dari invoice lama jika sedang mode edit
+    if (existingInv) {
+        (existingInv.items || []).forEach(oldItem => {
+            const pIdx = window.state.inventory.findIndex(p => p.id === oldItem.productId);
+            if (pIdx !== -1) {
+                window.state.inventory[pIdx].stock = (Number(window.state.inventory[pIdx].stock) || 0) + (Number(oldItem.qty) || 0);
             }
+        });
+        const oldCustIdx = window.state.customers.findIndex(c => c.id === existingInv.customerId);
+        if (oldCustIdx !== -1 && Number(existingInv.depositUsed) > 0) {
+            window.state.customers[oldCustIdx].depositBalance =
+                (Number(window.state.customers[oldCustIdx].depositBalance) || 0) + (Number(existingInv.depositUsed) || 0);
+        }
+    }
 
-            const grandTotal = Math.max(0, subtotal + shipping - discount - depositUsed);
-            let status = 'UNPAID';
-            if (grandTotal === 0 || initialPay >= grandTotal) status = 'PAID';
-            else if (initialPay > 0) status = 'PARTIAL';
+    const grandTotal = Math.max(0, subtotal + shipping - discount - depositUsed);
+    const paidAmount = existingInv ? initialPay : initialPay;
+    let status = 'UNPAID';
+    if (grandTotal === 0 || paidAmount >= grandTotal) status = 'PAID';
+    else if (paidAmount > 0) status = 'PARTIAL';
 
-            items.forEach(item => {
-                const pIdx = window.state.inventory.findIndex(p => p.id === item.productId);
-                if (pIdx !== -1) {
-                    window.state.inventory[pIdx].stock = Math.max(0, (Number(window.state.inventory[pIdx].stock) || 0) - item.qty);
-                }
-            });
+    // Kurangi stok baru
+    items.forEach(item => {
+        const pIdx = window.state.inventory.findIndex(p => p.id === item.productId);
+        if (pIdx !== -1) {
+            window.state.inventory[pIdx].stock = Math.max(0, (Number(window.state.inventory[pIdx].stock) || 0) - item.qty);
+        }
+    });
 
-            const cIdx = window.state.customers.findIndex(c => c.id === cust.id);
-            if (cIdx !== -1) {
-                if (depositUsed > 0) {
-                    window.state.customers[cIdx].depositBalance = Math.max(0, (Number(window.state.customers[cIdx].depositBalance) || 0) - depositUsed);
-                }
-                if (phoneInput) window.state.customers[cIdx].phone = phoneInput;
-                if (addressInput) window.state.customers[cIdx].address = addressInput;
-            }
+    // Potong deposit baru & update info kontak customer
+    const cIdx = window.state.customers.findIndex(c => c.id === cust.id);
+    if (cIdx !== -1) {
+        if (depositUsed > 0) {
+            window.state.customers[cIdx].depositBalance = Math.max(0, (Number(window.state.customers[cIdx].depositBalance) || 0) - depositUsed);
+        }
+        if (phoneInput) window.state.customers[cIdx].phone = phoneInput;
+        if (addressInput) window.state.customers[cIdx].address = addressInput;
+    }
 
-            if (initialPay > 0 && initialAccId) {
-                const aIdx = window.state.accounts.findIndex(a => a.id === initialAccId);
-                if (aIdx !== -1) {
-                    const acc = window.state.accounts[aIdx];
-                    window.state.accounts[aIdx].balance = (Number(acc.balance) || 0) + initialPay;
-                    window.state.transactions.push({
-                        id: uid('tx'),
-                        date,
-                        type: 'income',
-                        category: 'Penjualan Invoice',
-                        accountId: acc.id,
-                        accountName: acc.name,
-                        amount: initialPay,
-                        note: `Pembayaran ${invNumber} (${cust.name})`
-                    });
-                }
-            }
-
-            const newInvId = uid('inv');
-            window.state.invoices.push({
-                id: newInvId,
-                invoiceNumber: invNumber,
+    // Jika invoice baru memiliki pembayaran awal, catat ke rekening & transaksi kas
+    if (!existingInv && initialPay > 0 && initialAccId) {
+        const aIdx = window.state.accounts.findIndex(a => a.id === initialAccId);
+        if (aIdx !== -1) {
+            const acc = window.state.accounts[aIdx];
+            window.state.accounts[aIdx].balance = (Number(acc.balance) || 0) + initialPay;
+            window.state.transactions.push({
+                id: uid('tx'),
                 date,
-                customerId: cust.id,
-                customerName: cust.name,
-                customerPhone: phoneInput || cust.phone || '',
-                customerAddress: addressInput || cust.address || '',
-                customerTier: cust.tier,
-                resellerName: cust.resellerName || '',
-                courier,
-                items,
-                subtotal,
-                shipping,
-                discount,
-                depositUsed,
-                grandTotal,
-                paidAmount: initialPay,
-                status,
-                notes
+                type: 'income',
+                category: 'Penjualan Invoice',
+                accountId: acc.id,
+                accountName: acc.name,
+                amount: initialPay,
+                note: `Pembayaran ${invNumber} (${cust.name})`
             });
+        }
+    }
 
-            const defaultCourierAcc = window.state.accounts.find(a =>
-                a.name.toLowerCase().includes((courier || '').toLowerCase())
-            ) || window.state.accounts[0];
+    const invoicePayload = {
+        id: existingInv ? existingInv.id : uid('inv'),
+        invoiceNumber: invNumber,
+        date,
+        customerId: cust.id,
+        customerName: cust.name,
+        customerPhone: phoneInput || cust.phone || '',
+        customerAddress: addressInput || cust.address || '',
+        customerTier: cust.tier,
+        resellerName: cust.resellerName || '',
+        courier,
+        items,
+        subtotal,
+        shipping,
+        discount,
+        depositUsed,
+        grandTotal,
+        paidAmount,
+        status,
+        notes
+    };
 
-            window.state.shipments.push({
-                id: uid('ship'),
-                invoiceId: newInvId,
+    if (existingInv) {
+        window.state.invoices[existingIdx] = invoicePayload;
+        const sIdx = window.state.shipments.findIndex(s => s.invoiceId === existingInv.id);
+        if (sIdx !== -1) {
+            window.state.shipments[sIdx] = {
+                ...window.state.shipments[sIdx],
                 invoiceNumber: invNumber,
                 date,
                 recipientName: cust.name,
                 phone: phoneInput || cust.phone || '',
                 address: addressInput || cust.address || '',
                 courier,
-                shippingCost: shipping,
-                actualShippingCost: 0,
-                paidFromAccountId: defaultCourierAcc ? defaultCourierAcc.id : '',
-                paidFromAccountName: defaultCourierAcc ? defaultCourierAcc.name : '',
-                trackingNumber: '',
-                status: 'Menunggu Packing'
-            });
+                shippingCost: shipping
+            };
+        }
+        showToast(`Invoice ${invNumber} berhasil diperbarui!`);
+    } else {
+        window.state.invoices.push(invoicePayload);
 
-            saveData();
-            showToast(`Invoice ${invNumber} diterbitkan & masuk antrean Pengiriman!`);
-            closeModal('modal-invoice');
-            openInvoicePreview(newInvId);
+        const defaultCourierAcc = window.state.accounts.find(a =>
+            a.name.toLowerCase().includes((courier || '').toLowerCase())
+        ) || window.state.accounts[0];
+
+        window.state.shipments.push({
+            id: uid('ship'),
+            invoiceId: invoicePayload.id,
+            invoiceNumber: invNumber,
+            date,
+            recipientName: cust.name,
+            phone: phoneInput || cust.phone || '',
+            address: addressInput || cust.address || '',
+            courier,
+            shippingCost: shipping,
+            actualShippingCost: 0,
+            paidFromAccountId: defaultCourierAcc ? defaultCourierAcc.id : '',
+            paidFromAccountName: defaultCourierAcc ? defaultCourierAcc.name : '',
+            trackingNumber: '',
+            status: 'Menunggu Packing'
+        });
+        showToast(`Invoice ${invNumber} berhasil diterbitkan!`);
+    }
+
+    saveData();
+    closeModal('modal-invoice');
+    openInvoicePreview(newInvId);
         }
 
         // ==================== DETAIL INVOICE MODAL (TANPA BIAYA PACKING / ADMIN / SUB ONGKIR) ====================
@@ -4806,8 +4908,9 @@ onAuthStateChanged(auth, async (user) => {
                         </td>
                         <td class="py-3.5 px-4">${statusBadge}</td>
                         <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
-                            <button type="button" onclick="openInvoiceDetailModal('${inv.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer" title="Rincian Modal & Margin">
-                                Detail
+                           <button type="button" onclick="openInvoiceModal('${inv.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer" title="Edit Invoice">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                <span>Edit</span>
                             </button>
                             <button type="button" onclick="openInvoicePreview('${inv.id}')" class="px-2.5 py-1.5 rounded-lg bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold inline-flex items-center gap-1 cursor-pointer" title="Kirim Foto + QRIS ke WA">
                                 <i data-lucide="image" class="w-3.5 h-3.5"></i>
