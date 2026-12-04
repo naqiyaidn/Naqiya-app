@@ -382,6 +382,17 @@
 
                 <!-- ==================== VIEW 2: INVOICE & TAGIHAN ==================== -->
                 <section id="view-invoices" class="app-view hidden space-y-5">
+                    <div class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-lilac-200/70 shadow-2xs w-fit">
+                        <button type="button" id="tab-inv-active" onclick="switchInvoiceSubTab('ACTIVE')" class="px-4 py-2 rounded-xl bg-lilac-600 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+                            Invoice Aktif
+                        </button>
+                        <button type="button" id="tab-inv-po" onclick="switchInvoiceSubTab('PRE_PO')" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer">
+                            <span>Pesanan PO Customer</span>
+                            <span id="pre-po-count-badge" class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[11px] font-extrabold">0</span>
+                        </button>
+                    </div>
+
+                    <div id="invoice-subtab-active" class="space-y-5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-lilac-200/70 shadow-2xs">
                         <div class="flex flex-1 flex-wrap gap-2">
                             <div class="relative flex-1 min-w-[200px] max-w-xs">
@@ -418,6 +429,43 @@
                             </table>
                         </div>
                     </div>
+                    </div>
+
+                    <div id="invoice-subtab-pre-po" class="hidden space-y-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/70 p-4 rounded-2xl border border-amber-200/80 shadow-2xs">
+                            <div>
+                                <h2 class="text-sm sm:text-base font-extrabold text-amber-950">Daftar Pesanan PO Customer (Pre-Invoice)</h2>
+                                <p class="text-xs text-amber-800/80">Catat booking PO customer saat barang belum ready. Hitung otomatis ke <strong>Dipesan PO</strong> di Inventory & bisa diubah jadi Invoice kapan saja.</p>
+                            </div>
+                            <button type="button" onclick="openPreInvoiceModal()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer shrink-0">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                                <span>+ Catat Pesanan PO</span>
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-amber-200/70 shadow-2xs">
+                            <p id="pre-selection-info" class="text-xs text-slate-500">Centang beberapa pesanan milik <strong>customer yang sama</strong> untuk digabung jadi 1 invoice.</p>
+                            <button type="button" id="btn-merge-pre-invoices" onclick="convertSelectedPreInvoices()" disabled class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed">Gabung Jadi 1 Invoice</button>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-amber-200/70 shadow-2xs overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-amber-100/70 border-b border-amber-200/70 text-[11px] font-bold text-amber-950 uppercase tracking-wider">
+                                            <th class="py-3.5 px-3 w-10"></th>
+                                            <th class="py-3.5 px-4">Kode PO & Tanggal</th>
+                                            <th class="py-3.5 px-4">Customer & Kontak</th>
+                                            <th class="py-3.5 px-4">Rincian Item PO</th>
+                                            <th class="py-3.5 px-4">Estimasi / DP</th>
+                                            <th class="py-3.5 px-4 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pre-invoices-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 <!-- ==================== VIEW 3: PENGIRIMAN, SALDO WAHANA/LINCAH & SHARE RESI WA ==================== -->
@@ -431,6 +479,7 @@
                             <select id="shipment-status-filter" onchange="renderShipments()" class="px-3 py-2 rounded-xl border border-lilac-200 text-xs sm:text-sm bg-white focus:border-lilac-500 outline-none">
                                 <option value="ALL">Semua Status Paket</option>
                                 <option value="Menunggu Packing">Menunggu Packing</option>
+                                <option value="Menunggu di Pick Up / Drop Off">Menunggu di Pick Up / Drop Off</option>
                                 <option value="Dikirim / Dalam Perjalanan">Dikirim / Dalam Perjalanan</option>
                                 <option value="Terkirim / Selesai">Terkirim / Selesai</option>
                             </select>
@@ -527,6 +576,7 @@
                                         <th class="py-3.5 px-4">Total Ongkir Supplier</th>
                                         <th class="py-3.5 px-4">Total Belanja</th>
                                         <th class="py-3.5 px-4">Sisa Tagihan</th>
+                                        <th class="py-3.5 px-4 text-right">Detail</th>
                                     </tr>
                                 </thead>
                                 <tbody id="supplier-recap-body" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -911,7 +961,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-lilac-800 mb-1">Berat (gram)</label>
-                            <input type="number" id="prod-weight" required min="1" value="300" class="w-full px-3 py-2 rounded-xl border border-lilac-300 bg-lilac-50 text-sm font-bold outline-none">
+                            <input type="number" id="prod-weight" min="0" placeholder="Kosongkan jika belum tahu" class="w-full px-3 py-2 rounded-xl border border-lilac-300 bg-lilac-50 text-sm font-bold outline-none">
                         </div>
                     </div>
                     <div>
@@ -941,16 +991,20 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-800 mb-1">Harga Jual Normal (Non-Member)</label>
-                            <input type="number" id="prod-regular-price" required min="0" placeholder="60000" oninput="recalcProductPreview()" class="w-full px-3.5 py-2 rounded-xl border border-lilac-300 bg-white text-sm font-bold outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Stok Tersedia (Pcs)</label>
-                            <input type="number" id="prod-stock" required min="0" value="0" class="w-full px-3.5 py-2 rounded-xl border border-lilac-200 text-sm outline-none">
-                        </div>
-                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    			<div>
+       			   <label class="block text-xs font-bold text-slate-800 mb-1">Harga Jual Normal</label>
+        		   <input type="number" id="prod-regular-price" required min="0" placeholder="60000" oninput="recalcProductPreview()" class="w-full px-3.5 py-2 rounded-xl border border-lilac-300 bg-white text-sm font-bold outline-none">
+    			</div>
+    			<div>
+      			   <label class="block text-xs font-bold text-slate-700 mb-1">Stok Ready (Pcs)</label>
+       			   <input type="number" id="prod-stock" required min="0" value="0" class="w-full px-3.5 py-2 rounded-xl border border-lilac-200 text-sm outline-none">
+   			</div>
+    			<div>
+       		 	   <label class="block text-xs font-bold text-amber-800 mb-1">Jadwal Close PO</label>
+        		   <input type="datetime-local" id="prod-close-po" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs font-bold outline-none">
+    			</div>
+			</div>
 
                     <!-- Aturan Diskon Reseller Berjenjang KHUSUS JUDUL INI -->
                     <div class="p-3.5 rounded-2xl bg-lilac-100/70 border border-lilac-200 space-y-2.5">
@@ -1457,6 +1511,75 @@
                 <div class="px-5 sm:px-6 py-4 border-t border-lilac-100 bg-lilac-50/80 flex gap-2 shrink-0">
                     <button type="button" onclick="closeModal('modal-invoice')" class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-bold cursor-pointer">Batal</button>
                     <button type="submit" id="inv-submit-btn" class="flex-1 py-2.5 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-sm font-bold shadow-xs cursor-pointer">Simpan & Terbitkan Invoice</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Detail Pesanan Per Supplier -->
+    <div id="modal-supplier-detail" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-lilac-200 max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-lilac-100 shrink-0 bg-lilac-50/70">
+                <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-lilac-200 text-lilac-900 text-[10px] font-extrabold uppercase">REKAP PESANAN SUPPLIER</span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-800 mt-0.5" id="supplier-detail-title">Detail Pesanan</h3>
+                </div>
+                <button type="button" onclick="closeModal('modal-supplier-detail')" class="p-1.5 rounded-lg text-slate-400 hover:bg-lilac-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="supplier-detail-body" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs sm:text-sm"></div>
+            <div class="px-5 sm:px-6 py-4 border-t border-lilac-100 bg-lilac-50/80 flex justify-end shrink-0">
+                <button type="button" onclick="closeModal('modal-supplier-detail')" class="px-5 py-2 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-xs font-bold cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pesanan PO Customer (Pre-Invoice) -->
+    <div id="modal-pre-invoice" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-amber-200 max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-amber-100 bg-amber-50/70 shrink-0">
+                <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-extrabold uppercase">Booking Pre-Order</span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-800 mt-0.5" id="modal-pre-inv-title">Catat Pesanan PO Customer</h3>
+                </div>
+                <button type="button" onclick="closeModal('modal-pre-invoice')" class="p-1.5 rounded-lg text-slate-400 hover:bg-amber-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="savePreInvoice(event)" class="flex flex-col flex-1 overflow-hidden">
+                <input type="hidden" id="pre-inv-id">
+                <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Booking</label>
+                            <input type="date" id="pre-inv-date" required class="w-full px-3 py-2 rounded-xl border border-amber-200 text-sm outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Customer / Reseller</label>
+                            <select id="pre-inv-customer" required class="w-full px-3 py-2 rounded-xl border border-amber-200 text-sm bg-white font-semibold outline-none"></select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-800">Daftar Item PO</label>
+                            <button type="button" onclick="addPreInvoiceRow()" class="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold cursor-pointer">+ Tambah Item</button>
+                        </div>
+                        <div id="pre-inv-items-container" class="space-y-2"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">DP / Titipan Awal (Opsional)</label>
+                            <input type="number" id="pre-inv-dp" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-amber-200 text-sm font-bold outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Kloter PO</label>
+                            <input type="text" id="pre-inv-notes" placeholder="Contoh: PO Buku Anak Batch 12" class="w-full px-3 py-2 rounded-xl border border-amber-200 text-sm outline-none">
+                        </div>
+                    </div>
+                </div>
+                <div class="px-5 sm:px-6 py-4 border-t border-amber-100 bg-amber-50/60 flex gap-2 shrink-0">
+                    <button type="button" onclick="closeModal('modal-pre-invoice')" class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-bold cursor-pointer">Batal</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-xs cursor-pointer">Simpan Pesanan PO</button>
+                </div>
             </form>
         </div>
     </div>
@@ -1595,7 +1718,8 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">No. Invoice / Ref</label>
-                            <input type="text" id="ship-inv-number" placeholder="INV-NQ-0001" class="w-full px-3 py-2 rounded-xl border border-lilac-200 text-sm font-bold outline-none">
+                            <input type="text" id="ship-inv-number" list="ship-inv-list" autocomplete="off" oninput="onShipInvoiceNumberInput()" onchange="onShipInvoiceNumberInput()" placeholder="Ketik / pilih no. invoice" class="w-full px-3 py-2 rounded-xl border border-lilac-200 text-sm font-bold outline-none">
+                            <datalist id="ship-inv-list"></datalist>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Kirim</label>
@@ -1658,6 +1782,7 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1">Status Paket</label>
                         <select id="ship-status" class="w-full px-3.5 py-2 rounded-xl border border-lilac-200 text-sm font-bold bg-white outline-none">
                             <option value="Menunggu Packing">Menunggu Packing</option>
+                            <option value="Menunggu di Pick Up / Drop Off">Menunggu di Pick Up / Drop Off</option>
                             <option value="Dikirim / Dalam Perjalanan">Dikirim / Dalam Perjalanan</option>
                             <option value="Terkirim / Selesai">Terkirim / Selesai</option>
                         </select>
@@ -2085,7 +2210,8 @@ onAuthStateChanged(auth, async (user) => {
             inventory: [],
             customers: [],
             purchases: [],
-            debts: [], 
+            debts: [],
+	    preInvoices: [],
             invoices: [],
             shipments: [],
             transactions: [],
@@ -2139,6 +2265,7 @@ onAuthStateChanged(auth, async (user) => {
             window.state.purchases = parsed.purchases || [];
             window.state.debts = parsed.debts || [];
             window.state.invoices = parsed.invoices || [];
+	    window.state.preInvoices = parsed.preInvoices || [];
             window.state.shipments = parsed.shipments || [];
             window.state.transactions = parsed.transactions || [];
             if (Array.isArray(parsed.couriers) && parsed.couriers.length > 0) {
@@ -2155,6 +2282,7 @@ onAuthStateChanged(auth, async (user) => {
                 purchases: window.state.purchases,
                 debts: window.state.debts,
                 invoices: window.state.invoices,
+   		preInvoices: window.state.preInvoices,
                 shipments: window.state.shipments,
                 transactions: window.state.transactions,
                 couriers: window.state.couriers,
@@ -2691,6 +2819,7 @@ onAuthStateChanged(auth, async (user) => {
 
             renderDashboard();
             renderInvoices();
+            renderPreInvoices();
             renderShipments();
             renderPurchases();
             renderDebts();
@@ -2835,6 +2964,7 @@ onAuthStateChanged(auth, async (user) => {
             window.state.customers = [];
             window.state.purchases = [];
             window.state.debts = [];
+            window.state.preInvoices = [];
             window.state.invoices = [];
             window.state.shipments = [];
             window.state.transactions = [];
@@ -2871,7 +3001,7 @@ onAuthStateChanged(auth, async (user) => {
             document.getElementById('dash-total-receivables').textContent = formatRp(totalReceivables);
             document.getElementById('dash-unpaid-count').textContent = `${unpaidInvoices.length} invoice belum lunas`;
 
-            const pendingShips = shipments.filter(s => s.status === 'Menunggu Packing');
+            const pendingShips = shipments.filter(s => s.status === 'Menunggu Packing' || s.status === 'Menunggu di Pick Up / Drop Off');
             document.getElementById('dash-pending-shipments').textContent = `${pendingShips.length} Paket`;
 
             const totalDeposits = customers.reduce((s, c) => s + (Number(c.depositBalance) || 0), 0);
@@ -2929,6 +3059,8 @@ onAuthStateChanged(auth, async (user) => {
                         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Selesai</span>'
                         : s.status === 'Dikirim / Dalam Perjalanan'
                             ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">Dikirim</span>'
+                            : s.status === 'Menunggu di Pick Up / Drop Off'
+                            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800">Pick Up / Drop Off</span>'
                             : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Packing</span>';
                     return `
                         <div class="flex items-center justify-between p-3 rounded-xl bg-lilac-50/50 hover:bg-lilac-100/50 transition">
@@ -3007,12 +3139,13 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('modal-product-title').textContent = 'Edit Produk & Diskon Reseller Berjenjang';
                 document.getElementById('prod-sku').value = p.sku || '';
                 document.getElementById('prod-category').value = p.category || 'Buku';
-                document.getElementById('prod-weight').value = p.weightGram || 300;
+                document.getElementById('prod-weight').value = (Number(p.weightGram) > 0) ? p.weightGram : '';
                 document.getElementById('prod-name').value = p.name || '';
                 document.getElementById('prod-base-cost').value = Number(p.baseCost) || 0;
                 document.getElementById('prod-shipping-cost').value = Number(p.shippingCost) || 0;
                 document.getElementById('prod-regular-price').value = Number(p.regularPrice) || 0;
                 document.getElementById('prod-stock').value = Number(p.stock) || 0;
+		document.getElementById('prod-close-po').value = p.closePo || '';
 
                 const tiers = getProductResellerTiers(p);
                 tiers.forEach(t => addProductTierRow(t.minQty, t.discType, t.discValue));
@@ -3020,12 +3153,13 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('modal-product-title').textContent = 'Tambah Produk & Diskon Reseller Berjenjang';
                 document.getElementById('prod-sku').value = `NQ-BK${String(window.state.inventory.length + 1).padStart(2, '0')}`;
                 document.getElementById('prod-category').value = 'Buku';
-                document.getElementById('prod-weight').value = 300;
+                document.getElementById('prod-weight').value = '';
                 document.getElementById('prod-name').value = '';
                 document.getElementById('prod-base-cost').value = 0;
                 document.getElementById('prod-shipping-cost').value = 0;
                 document.getElementById('prod-regular-price').value = '';
                 document.getElementById('prod-stock').value = 0;
+		document.getElementById('prod-close-po').value = '';
 
                 addProductTierRow(1, 'PERCENT', 15);
                 addProductTierRow(3, 'PERCENT', 20);
@@ -3053,14 +3187,15 @@ onAuthStateChanged(auth, async (user) => {
             const payload = {
                 sku: document.getElementById('prod-sku').value.trim(),
                 category: document.getElementById('prod-category').value,
-                weightGram: Math.max(1, Number(document.getElementById('prod-weight').value) || 300),
+                weightGram: Math.max(0, Number(document.getElementById('prod-weight').value) || 0),
                 name: document.getElementById('prod-name').value.trim(),
                 baseCost,
                 shippingCost,
                 costPrice: baseCost + shippingCost,
                 regularPrice: Number(document.getElementById('prod-regular-price').value) || 0,
                 resellerTiers,
-                stock: Number(document.getElementById('prod-stock').value) || 0
+                stock: Number(document.getElementById('prod-stock').value) || 0,
+		closePo: document.getElementById('prod-close-po').value || '',
             };
 
             if (id) {
@@ -3080,6 +3215,26 @@ onAuthStateChanged(auth, async (user) => {
             saveData();
             showToast('Produk dihapus.', 'info');
         }
+
+	function getBookedPoQty(productId) {
+        return (window.state.preInvoices || []).reduce((sum, pre) =>
+            sum + (pre.items || [])
+                .filter(it => it.productId === productId)
+                .reduce((s, it) => s + (Number(it.qty) || 0), 0), 0);
+    }
+
+    function getClosePoInfo(p) {
+        if (!p || !p.closePo) return null;
+        const d = new Date(p.closePo);
+        if (isNaN(d.getTime())) return null;
+        const diff = d.getTime() - Date.now();
+        const days = Math.ceil(diff / 86400000);
+        const timePart = p.closePo.includes('T') ? ' ' + p.closePo.split('T')[1].slice(0, 5) : '';
+        const label = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + timePart;
+        if (diff < 0) return { closed: true, short: 'PO ditutup', text: `Close PO: ${label} (Sudah ditutup)`, cls: 'bg-slate-100 text-slate-500 border-slate-300' };
+        if (days <= 3) return { closed: false, short: `Close ${label}`, text: `Close PO: ${label} (${days <= 1 ? 'Segera!' : days + ' hari lagi'})`, cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+        return { closed: false, short: `Close ${label}`, text: `Close PO: ${label} (${days} hari lagi)`, cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    }
 
         function renderInventory() {
             const search = (document.getElementById('inv-search')?.value || '').toLowerCase();
@@ -3104,6 +3259,10 @@ onAuthStateChanged(auth, async (user) => {
                 const totalHPP = base + ship;
                 const reg = Number(p.regularPrice) || 0;
                 const tiers = getProductResellerTiers(p);
+		const bookedQty = getBookedPoQty(p.id);
+		const freeStock = Math.max(0, (Number(p.stock) || 0) - bookedQty);
+		const _cp = getClosePoInfo(p);
+                const closeBadge = _cp ? `<span class="px-2 py-0.5 rounded border text-[10px] font-bold ${_cp.cls}">⏰ ${_cp.text}</span>` : '';
 
                 const tierChips = tiers.map(t => {
                     const net = t.discType === 'PERCENT'
@@ -3120,7 +3279,8 @@ onAuthStateChanged(auth, async (user) => {
                             <div class="flex flex-wrap items-center gap-1.5 mt-1">
                                 <span class="text-[11px] font-mono text-slate-400">${p.sku}</span>
                                 <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${p.category}</span>
-                                <span class="px-2 py-0.5 rounded bg-amber-100/80 text-amber-800 text-[10px] font-bold">⚖️ ${p.weightGram || 300} gr</span>
+       				<span class="px-2 py-0.5 rounded bg-amber-100/80 text-amber-800 text-[10px] font-bold">⚖️ ${Number(p.weightGram) > 0 ? p.weightGram + ' gr' : 'Berat: -'}</span>
+${closeBadge}
                             </div>
                         </td>
                         <td class="py-3.5 px-4 text-xs">
@@ -3129,11 +3289,17 @@ onAuthStateChanged(auth, async (user) => {
                         </td>
                         <td class="py-3.5 px-4 text-xs font-extrabold text-slate-800">${formatRp(reg)}</td>
                         <td class="py-3.5 px-4 max-w-[260px]">${tierChips}</td>
-                        <td class="py-3.5 px-4">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${lowStock ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
-                                ${p.stock} pcs
-                            </span>
-                        </td>
+                        <td class="py-3.5 px-4 text-xs space-y-1">
+   		            <span class="inline-block px-2.5 py-0.5 rounded-full font-bold ${lowStock ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+       				Ready: ${p.stock} pcs
+    			    </span>
+  			    <div class="text-[11px] font-semibold text-amber-800">
+        			Dipesan PO: <span class="font-extrabold">${bookedQty} pcs</span>
+			    </div>
+ 			    <div class="text-[11px] text-slate-600">
+     				Sisa Bebas: <span class="font-bold text-slate-800">${freeStock} pcs</span>
+			    </div>
+			</td>
                         <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                             <button type="button" onclick="openProductModal('${p.id}')" class="p-1.5 rounded-lg text-slate-500 hover:bg-lilac-100 hover:text-lilac-800 cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                             <button type="button" onclick="deleteProduct('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-100 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
@@ -3227,7 +3393,7 @@ onAuthStateChanged(auth, async (user) => {
 
             if (mode === 'EXISTING') {
                 const prodOpts = window.state.inventory.map(p =>
-                    `<option value="${p.id}" ${p.id === selectedProdId ? 'selected' : ''}>${p.name} (${p.weightGram || 300}gr)</option>`
+                    `<option value="${p.id}" ${p.id === selectedProdId ? 'selected' : ''}>${p.name} (${Number(p.weightGram) > 0 ? p.weightGram + 'gr' : 'berat -'})</option>`
                 ).join('');
                 row.innerHTML = `
                     <div class="grid grid-cols-12 gap-2 items-center">
@@ -3308,7 +3474,7 @@ onAuthStateChanged(auth, async (user) => {
                         items.push({
                             productId: prod.id,
                             name: prod.name,
-                            weightGram: Number(prod.weightGram) || 300,
+                            weightGram: Number(prod.weightGram) || 0,
                             orderedQty,
                             receivedQty,
                             baseCost,
@@ -3367,7 +3533,7 @@ onAuthStateChanged(auth, async (user) => {
                         supplierName,
                         notes,
                         items,
-                        status: allCompleted ? 'COMPLETED' : (anyReceived ? 'PARTIAL_READY' : 'ORDERED')
+                        status: window.state.purchases[idx].statusManual ? window.state.purchases[idx].status : (allCompleted ? 'COMPLETED' : (anyReceived ? 'PARTIAL_READY' : 'ORDERED'))
                     };
                 }
                 showToast(`Pesanan ${poNumber} berhasil diperbarui!`);
@@ -3448,7 +3614,7 @@ onAuthStateChanged(auth, async (user) => {
                     if (remainingQty <= 0) return;
 
                     const prod = window.state.inventory.find(p => p.id === it.productId);
-                    const weight = Number(prod?.weightGram || it.weightGram) || 300;
+                    const weight = Number(prod?.weightGram || it.weightGram) || 0;
 
                     rowsHtml.push(`
                         <tr class="ready-item-row hover:bg-lilac-50/50" data-po-id="${po.id}" data-item-index="${idx}" data-product-id="${it.productId}" data-weight="${weight}">
@@ -3460,7 +3626,7 @@ onAuthStateChanged(auth, async (user) => {
                                 <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
                                     <span class="px-1.5 py-0.5 rounded bg-lilac-100 text-lilac-900 text-[10px] font-bold">${po.poNumber}</span>
                                     <span class="text-[10px] font-semibold text-slate-600">${po.supplierName}</span>
-                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded">⚖️ ${weight} gr</span>
+                                    <span class="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded">⚖️ ${weight > 0 ? weight + ' gr' : 'Berat: -'}</span>
                                 </div>
                             </td>
                             <td class="py-2.5 px-3 text-center font-bold text-slate-700">${remainingQty} pcs</td>
@@ -3494,6 +3660,7 @@ onAuthStateChanged(auth, async (user) => {
             const totalShipping = Number(document.getElementById('ready-total-shipping').value) || 0;
             const rows = [...document.querySelectorAll('.ready-item-row')];
             let totalCheckedWeight = 0;
+            let totalCheckedQty = 0;
 
             rows.forEach(row => {
                 if (!row.querySelector('.ready-check').checked) {
@@ -3501,20 +3668,28 @@ onAuthStateChanged(auth, async (user) => {
                     return;
                 }
                 const qty = Number(row.querySelector('.ready-qty').value) || 0;
-                const weight = Number(row.dataset.weight) || 300;
+                const weight = Number(row.dataset.weight) || 0;
                 totalCheckedWeight += qty * weight;
+                totalCheckedQty += qty;
             });
 
-            document.getElementById('ready-total-weight-badge').textContent =
-                `Total Berat Terceklis: ${totalCheckedWeight.toLocaleString('id-ID')} gr (${(totalCheckedWeight / 1000).toFixed(2)} kg)`;
+            document.getElementById('ready-total-weight-badge').textContent = totalCheckedWeight > 0
+                ? `Total Berat Terceklis: ${totalCheckedWeight.toLocaleString('id-ID')} gr (${(totalCheckedWeight / 1000).toFixed(2)} kg)`
+                : `Total Berat Terceklis: - (Bagi rata per pcs)`;
 
             rows.forEach(row => {
                 if (!row.querySelector('.ready-check').checked) return;
                 const qty = Number(row.querySelector('.ready-qty').value) || 0;
-                const weight = Number(row.dataset.weight) || 300;
-                if (totalCheckedWeight > 0 && qty > 0) {
-                    const share = (qty * weight) / totalCheckedWeight;
-                    row.querySelector('.ready-shipunit').value = Math.round((totalShipping * share) / qty);
+                const weight = Number(row.dataset.weight) || 0;
+                if (qty > 0) {
+                    if (totalCheckedWeight > 0 && weight > 0) {
+                        const share = (qty * weight) / totalCheckedWeight;
+                        row.querySelector('.ready-shipunit').value = Math.round((totalShipping * share) / qty);
+                    } else if (totalCheckedWeight === 0 && totalCheckedQty > 0) {
+                        row.querySelector('.ready-shipunit').value = Math.round(totalShipping / totalCheckedQty);
+                    } else {
+                        row.querySelector('.ready-shipunit').value = 0;
+                    }
                 } else {
                     row.querySelector('.ready-shipunit').value = 0;
                 }
@@ -3668,6 +3843,7 @@ onAuthStateChanged(auth, async (user) => {
                     ...po,
                     items: updatedItems,
                     status: isAllCompleted ? 'COMPLETED' : 'PARTIAL_READY',
+                    statusManual: false,
                     itemsTotal: newItemsTotal,
                     shippingTotal: newShippingTotal,
                     grandTotal: newGrandTotal,
@@ -3760,6 +3936,35 @@ onAuthStateChanged(auth, async (user) => {
             closeModal('modal-pay-po');
         }
 
+        // ==================== STATUS PO SUPPLIER (BISA DIGANTI LANGSUNG DI TABEL) ====================
+        const PO_STATUS_LABELS = {
+            ORDERED: 'Dipesan',
+            PARTIAL_READY: 'Sebagian Ready',
+            COMPLETED: 'Selesai'
+        };
+
+        function poStatusClass(status) {
+            if (status === 'COMPLETED') return 'bg-emerald-100 text-emerald-700';
+            if (status === 'PARTIAL_READY') return 'bg-sky-100 text-sky-700';
+            return 'bg-amber-100 text-amber-800';
+        }
+
+        function buildPurchaseStatusSelect(po) {
+            const opts = Object.entries(PO_STATUS_LABELS).map(([val, label]) =>
+                `<option value="${val}" ${val === po.status ? 'selected' : ''}>${label}</option>`
+            ).join('');
+            return `<select onchange="updatePurchaseStatus('${po.id}', this.value)" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold border-0 outline-none cursor-pointer ${poStatusClass(po.status)}">${opts}</select>`;
+        }
+
+        function updatePurchaseStatus(poId, newStatus) {
+            const idx = window.state.purchases.findIndex(p => p.id === poId);
+            if (idx === -1) return;
+            window.state.purchases[idx].status = newStatus;
+            window.state.purchases[idx].statusManual = true;
+            saveData();
+            showToast(`Status ${window.state.purchases[idx].poNumber}: ${PO_STATUS_LABELS[newStatus]}`);
+        }
+
         function renderPurchases() {
             const search = (document.getElementById('po-search')?.value || '').toLowerCase();
             const statusFilter = document.getElementById('po-status-filter')?.value || 'ALL';
@@ -3781,11 +3986,7 @@ onAuthStateChanged(auth, async (user) => {
                     const totalOrd = (po.items || []).reduce((s, it) => s + (Number(it.orderedQty) || 0), 0);
                     const totalRec = (po.items || []).reduce((s, it) => s + (Number(it.receivedQty) || 0), 0);
 
-                    const statusBadge = po.status === 'COMPLETED'
-                        ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Selesai (100% Ready)</span>'
-                        : po.status === 'PARTIAL_READY'
-                            ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-700">Sebagian Ready</span>'
-                            : '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Dipesan</span>';
+                    const statusBadge = buildPurchaseStatusSelect(po);
 
                     const payBadge = Number(po.grandTotal) === 0
                         ? '<span class="text-[11px] text-slate-400">Menunggu barang ready</span>'
@@ -3832,6 +4033,117 @@ onAuthStateChanged(auth, async (user) => {
             renderSupplierRecap(search);
         }
 
+        // ==================== DETAIL PESANAN PER SUPPLIER ====================
+        function openSupplierDetailModal(name) {
+            const key = (name || '').trim();
+            const pos = window.state.purchases
+                .filter(po => (po.supplierName || 'Tanpa Nama Supplier').trim() === key)
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+            let totalOrd = 0, totalRec = 0, itemsTotal = 0, shipTotal = 0, grand = 0, paid = 0;
+            pos.forEach(po => {
+                itemsTotal += Number(po.itemsTotal) || 0;
+                shipTotal += Number(po.shippingTotal) || 0;
+                grand += Number(po.grandTotal) || 0;
+                paid += Number(po.paidAmount) || 0;
+                (po.items || []).forEach(it => {
+                    totalOrd += Number(it.orderedQty) || 0;
+                    totalRec += Number(it.receivedQty) || 0;
+                });
+            });
+            const remaining = Math.max(0, grand - paid);
+
+            const debts = (window.state.debts || []).filter(d => (d.partyName || '').trim().toLowerCase() === key.toLowerCase());
+            const debtRemaining = debts.reduce((s, d) => s + Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0)), 0);
+
+            document.getElementById('supplier-detail-title').textContent = `${key} — Riwayat Pesanan`;
+
+            const poBlocks = pos.map(po => {
+                const rem = Math.max(0, (Number(po.grandTotal) || 0) - (Number(po.paidAmount) || 0));
+                const rows = (po.items || []).map(it => {
+                    const ord = Number(it.orderedQty) || 0;
+                    const rec = Number(it.receivedQty) || 0;
+                    const base = Number(it.baseCost) || 0;
+                    const ship = Number(it.shippingCostPerUnit) || 0;
+                    return `
+                        <tr class="border-b border-slate-100">
+                            <td class="py-2 px-3 font-bold text-slate-800">${it.name}</td>
+                            <td class="py-2 px-3 text-center">${rec} / ${ord}</td>
+                            <td class="py-2 px-3 text-right">${formatRp(base)}</td>
+                            <td class="py-2 px-3 text-right">${formatRp(ship)}</td>
+                            <td class="py-2 px-3 text-right font-bold">${formatRp(rec * (base + ship))}</td>
+                        </tr>`;
+                }).join('');
+                return `
+                    <div class="border border-lilac-200 rounded-2xl overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-lilac-50/80 border-b border-lilac-200 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="font-extrabold text-slate-900">${po.poNumber}</span>
+                                <span class="text-[11px] text-slate-500"> • ${po.date}${po.etaDate ? ` • ETA ${po.etaDate}` : ''}</span>
+                                ${po.notes ? `<p class="text-[11px] text-amber-800">${po.notes}</p>` : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${poStatusClass(po.status)}">${PO_STATUS_LABELS[po.status] || po.status}</span>
+                                ${Number(po.grandTotal) === 0
+                                    ? '<span class="text-[10px] text-slate-400">Menunggu barang ready</span>'
+                                    : rem > 0
+                                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Sisa: ${formatRp(rem)}</span>`
+                                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Lunas</span>'}
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-500 uppercase">
+                                        <th class="py-2 px-3">Judul Buku</th>
+                                        <th class="py-2 px-3 text-center">Ready / Dipesan</th>
+                                        <th class="py-2 px-3 text-right">Modal Buku</th>
+                                        <th class="py-2 px-3 text-right">Ongkir/pcs</th>
+                                        <th class="py-2 px-3 text-right">Total Ready</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                        <div class="px-3.5 py-2 bg-slate-50/70 text-[11px] flex flex-wrap justify-between gap-2">
+                            <span>Buku: <strong>${formatRp(po.itemsTotal)}</strong> + Ongkir: <strong>${formatRp(po.shippingTotal)}</strong></span>
+                            <span>Total nota: <strong>${formatRp(po.grandTotal)}</strong> • Dibayar: <strong class="text-emerald-700">${formatRp(po.paidAmount)}</strong></span>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            document.getElementById('supplier-detail-body').innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="p-3 rounded-2xl bg-lilac-100/70 border border-lilac-200">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Total PO</p>
+                        <p class="text-base font-extrabold text-lilac-950 mt-0.5">${pos.length} PO</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Buku Ready / Dipesan</p>
+                        <p class="text-base font-extrabold text-sky-900 mt-0.5">${totalRec} / ${totalOrd} pcs</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Total Belanja</p>
+                        <p class="text-base font-extrabold text-emerald-800 mt-0.5">${formatRp(grand)}</p>
+                    </div>
+                    <div class="p-3 rounded-2xl ${remaining > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'} border">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Sisa Tagihan</p>
+                        <p class="text-base font-extrabold ${remaining > 0 ? 'text-rose-700' : 'text-slate-700'} mt-0.5">${formatRp(remaining)}</p>
+                    </div>
+                </div>
+                ${debts.length > 0 ? `
+                    <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-bold text-amber-900">Catatan Utang ke ${key}</span>
+                        <span>Sisa utang aktif: <strong class="text-rose-700">${formatRp(debtRemaining)}</strong> (lihat menu Utang & Cicilan)</span>
+                    </div>` : ''}
+                ${pos.length === 0
+                    ? '<div class="p-8 text-center rounded-2xl border border-dashed border-lilac-200 text-xs text-slate-400">Belum ada PO untuk supplier ini.</div>'
+                    : poBlocks}
+            `;
+            document.getElementById('modal-supplier-detail').classList.remove('hidden');
+            safeIcons();
+        }
+
         function renderSupplierRecap(searchQuery = '') {
             const recapBody = document.getElementById('supplier-recap-body');
             const countBadge = document.getElementById('supplier-recap-count');
@@ -3855,7 +4167,7 @@ onAuthStateChanged(auth, async (user) => {
             countBadge.textContent = `${list.length} Supplier`;
 
             if (list.length === 0) {
-                recapBody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-xs text-slate-400">Belum ada rekap supplier.</td></tr>`;
+                recapBody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-xs text-slate-400">Belum ada rekap supplier.</td></tr>`;
                 return;
             }
 
@@ -3873,6 +4185,9 @@ onAuthStateChanged(auth, async (user) => {
                             ${remaining > 0
                                 ? `<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-bold">Hutang: ${formatRp(remaining)}</span>`
                                 : `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold">Lunas Semua</span>`}
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button type="button" onclick="openSupplierDetailModal(decodeURIComponent('${encodeURIComponent(s.supplierName)}'))" class="px-2.5 py-1.5 rounded-lg bg-lilac-600 hover:bg-lilac-700 text-white text-xs font-bold cursor-pointer">Detail Pesanan</button>
                         </td>
                     </tr>
                 `;
@@ -4225,6 +4540,7 @@ onAuthStateChanged(auth, async (user) => {
         }
 
         function openInvoiceModal(invId = null) {
+    window.state.pendingPreIds = [];
     if (window.state.customers.length === 0) {
         showToast('Tambahkan minimal 1 customer terlebih dahulu.', 'error');
         openCustomerModal();
@@ -4662,10 +4978,320 @@ onAuthStateChanged(auth, async (user) => {
             status: 'Menunggu Packing'
         });
         showToast(`Invoice ${invNumber} berhasil diterbitkan!`);
+        const _donePre = window.state.pendingPreIds || [];
+        if (_donePre.length > 0) {
+            window.state.preInvoices = (window.state.preInvoices || []).filter(x => !_donePre.includes(x.id));
+            window.state.pendingPreIds = [];
+        }
     }
 
     saveData();
     closeModal('modal-invoice');
+        }
+
+        // ==================== PESANAN PO CUSTOMER (PRE-INVOICE) ====================
+        function switchInvoiceSubTab(mode) {
+            const btnActive = document.getElementById('tab-inv-active');
+            const btnPo = document.getElementById('tab-inv-po');
+            const boxActive = document.getElementById('invoice-subtab-active');
+            const boxPo = document.getElementById('invoice-subtab-pre-po');
+            if (!btnActive || !btnPo || !boxActive || !boxPo) return;
+
+            if (mode === 'PRE_PO') {
+                btnActive.className = 'px-4 py-2 rounded-xl bg-lilac-50 hover:bg-lilac-100 text-lilac-900 border border-lilac-200 text-xs sm:text-sm font-bold transition cursor-pointer';
+                btnPo.className = 'px-4 py-2 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer';
+                boxActive.classList.add('hidden');
+                boxPo.classList.remove('hidden');
+                renderPreInvoices();
+            } else {
+                btnActive.className = 'px-4 py-2 rounded-xl bg-lilac-600 text-white text-xs sm:text-sm font-bold transition cursor-pointer';
+                btnPo.className = 'px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer';
+                boxActive.classList.remove('hidden');
+                boxPo.classList.add('hidden');
+                renderInvoices();
+            }
+            safeIcons();
+        }
+
+        function openPreInvoiceModal(preId = null) {
+            window.state.preInvoices = window.state.preInvoices || [];
+            const custSel = document.getElementById('pre-inv-customer');
+            if (!window.state.customers.length) {
+                showToast('Tambahkan data customer terlebih dahulu.', 'error');
+                return;
+            }
+            custSel.innerHTML = window.state.customers.map(c =>
+                `<option value="${c.id}">${c.name} (${c.tier === 'MEMBER' ? 'Member / Reseller' : c.tier === 'RESELLER_CUSTOMER' ? 'Cust Reseller' : 'Reguler'})</option>`
+            ).join('');
+
+            const container = document.getElementById('pre-inv-items-container');
+            container.innerHTML = '';
+
+            if (preId) {
+                const item = window.state.preInvoices.find(x => x.id === preId);
+                if (!item) return;
+                document.getElementById('modal-pre-inv-title').textContent = `Edit Pesanan PO — ${item.poCode}`;
+                document.getElementById('pre-inv-id').value = item.id;
+                document.getElementById('pre-inv-date').value = item.date || todayStr();
+                custSel.value = item.customerId || window.state.customers[0].id;
+                document.getElementById('pre-inv-dp').value = Number(item.dpAmount) || 0;
+                document.getElementById('pre-inv-notes').value = item.notes || '';
+                (item.items || []).forEach(it => addPreInvoiceRow(it.productId, it.qty));
+            } else {
+                document.getElementById('modal-pre-inv-title').textContent = 'Catat Pesanan PO Customer';
+                document.getElementById('pre-inv-id').value = '';
+                document.getElementById('pre-inv-date').value = todayStr();
+                custSel.selectedIndex = 0;
+                document.getElementById('pre-inv-dp').value = 0;
+                document.getElementById('pre-inv-notes').value = '';
+                addPreInvoiceRow(window.state.inventory[0]?.id || '', 1);
+            }
+
+            document.getElementById('modal-pre-invoice').classList.remove('hidden');
+            safeIcons();
+        }
+
+        function addPreInvoiceRow(selectedProdId = '', qty = 1) {
+            const container = document.getElementById('pre-inv-items-container');
+            const row = document.createElement('div');
+            row.className = 'pre-inv-row grid grid-cols-12 gap-2 items-center bg-amber-50/40 p-2 rounded-xl border border-amber-200/70';
+            const opts = window.state.inventory.map(p =>
+                `<option value="${p.id}" ${p.id === selectedProdId ? 'selected' : ''}>${p.name} (${formatRp(p.regularPrice)})${getClosePoInfo(p) ? ' — ' + getClosePoInfo(p).short : ''}</option>`
+            ).join('');
+            row.innerHTML = `
+                <div class="col-span-8">
+                    <select class="pre-inv-prod w-full px-2.5 py-2 rounded-lg border border-amber-200 bg-white text-xs font-semibold outline-none">${opts}</select>
+                </div>
+                <div class="col-span-3">
+                    <input type="number" min="1" value="${qty}" class="pre-inv-qty w-full px-2 py-2 rounded-lg border border-amber-200 bg-white text-xs font-bold text-center outline-none">
+                </div>
+                <div class="col-span-1 text-center">
+                    <button type="button" onclick="this.closest('.pre-inv-row').remove()" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+            `;
+            container.appendChild(row);
+            safeIcons();
+        }
+
+        function savePreInvoice(e) {
+            e.preventDefault();
+            window.state.preInvoices = window.state.preInvoices || [];
+            const id = document.getElementById('pre-inv-id').value;
+            const date = document.getElementById('pre-inv-date').value || todayStr();
+            const custId = document.getElementById('pre-inv-customer').value;
+            const cust = window.state.customers.find(c => c.id === custId);
+            if (!cust) return;
+
+            const dpAmount = Number(document.getElementById('pre-inv-dp').value) || 0;
+            const notes = document.getElementById('pre-inv-notes').value.trim();
+
+            const items = [];
+            document.querySelectorAll('.pre-inv-row').forEach(row => {
+                const prodId = row.querySelector('.pre-inv-prod').value;
+                const qty = Math.max(1, Number(row.querySelector('.pre-inv-qty').value) || 1);
+                const prod = window.state.inventory.find(p => p.id === prodId);
+                if (prod) {
+                    items.push({
+                        productId: prod.id,
+                        name: prod.name,
+                        qty,
+                        price: Number(prod.regularPrice) || 0
+                    });
+                }
+            });
+
+            if (items.length === 0) {
+                showToast('Pilih minimal 1 item produk PO.', 'error');
+                return;
+            }
+
+            const existing = id ? window.state.preInvoices.find(x => x.id === id) : null;
+            const poCode = existing?.poCode || ('PO-CUST-' + String(window.state.preInvoices.length + 1).padStart(3, '0'));
+
+            const payload = {
+                id: existing ? existing.id : uid('preinv'),
+                poCode,
+                date,
+                customerId: cust.id,
+                customerName: cust.name,
+                customerPhone: cust.phone || '',
+                items,
+                dpAmount,
+                notes
+            };
+
+            if (existing) {
+                const idx = window.state.preInvoices.findIndex(x => x.id === id);
+                window.state.preInvoices[idx] = payload;
+                showToast(`Pesanan PO ${poCode} diperbarui!`);
+            } else {
+                window.state.preInvoices.push(payload);
+                showToast(`Pesanan PO ${poCode} tersimpan!`);
+            }
+
+            saveData();
+            closeModal('modal-pre-invoice');
+        }
+
+        function deletePreInvoice(preId) {
+            window.state.preInvoices = (window.state.preInvoices || []).filter(x => x.id !== preId);
+            saveData();
+            showToast('Pesanan PO customer dihapus.', 'info');
+        }
+
+        function convertPreInvoiceToInvoice(preId) {
+            convertPreInvoicesToInvoice([preId]);
+        }
+
+        function convertSelectedPreInvoices() {
+            const ids = [...document.querySelectorAll('.pre-select-check:checked')].map(cb => cb.value);
+            if (ids.length === 0) {
+                showToast('Centang minimal 1 pesanan dulu.', 'error');
+                return;
+            }
+            convertPreInvoicesToInvoice(ids);
+        }
+
+        function updatePreSelectionBar() {
+            const checked = [...document.querySelectorAll('.pre-select-check:checked')];
+            const btn = document.getElementById('btn-merge-pre-invoices');
+            const info = document.getElementById('pre-selection-info');
+            if (!btn || !info) return;
+            const custs = [...new Set(checked.map(cb => cb.dataset.cust))];
+            if (checked.length === 0) {
+                btn.disabled = true;
+                btn.textContent = 'Gabung Jadi 1 Invoice';
+                info.innerHTML = 'Centang beberapa pesanan milik <strong>customer yang sama</strong> untuk digabung jadi 1 invoice.';
+            } else if (custs.length > 1) {
+                btn.disabled = true;
+                btn.textContent = 'Gabung Jadi 1 Invoice';
+                info.innerHTML = '<span class="text-rose-600 font-bold">Pesanan yang dicentang berasal dari customer berbeda. Pilih satu customer saja.</span>';
+            } else {
+                btn.disabled = false;
+                btn.textContent = `Gabung ${checked.length} Pesanan → 1 Invoice`;
+                info.innerHTML = `${checked.length} pesanan terpilih.`;
+            }
+        }
+
+        function selectPreByCustomer(custId) {
+            document.querySelectorAll('.pre-select-check').forEach(cb => {
+                cb.checked = cb.dataset.cust === custId;
+            });
+            updatePreSelectionBar();
+        }
+
+        function convertPreInvoicesToInvoice(ids) {
+            const list = (window.state.preInvoices || []).filter(x => ids.includes(x.id));
+            if (list.length === 0) return;
+
+            const custIds = [...new Set(list.map(x => x.customerId))];
+            if (custIds.length > 1) {
+                showToast('Pesanan yang digabung harus milik customer yang sama.', 'error');
+                return;
+            }
+
+            openInvoiceModal();
+            if (document.getElementById('modal-invoice').classList.contains('hidden')) return;
+
+            const custSel = document.getElementById('inv-customer');
+            if ([...custSel.options].some(o => o.value === custIds[0])) {
+                custSel.value = custIds[0];
+                onInvoiceCustomerChange();
+            }
+
+            // Gabungkan item dengan produk yang sama
+            const merged = new Map();
+            let skipped = 0;
+            list.forEach(pre => (pre.items || []).forEach(it => {
+                if (!window.state.inventory.some(p => p.id === it.productId)) { skipped++; return; }
+                merged.set(it.productId, (merged.get(it.productId) || 0) + (Number(it.qty) || 0));
+            }));
+
+            const container = document.getElementById('inv-items-container');
+            container.innerHTML = '';
+            const shortStock = [];
+            merged.forEach((qty, productId) => {
+                addInvoiceItemRow({ productId, qty });
+                const prod = window.state.inventory.find(p => p.id === productId);
+                if (prod && (Number(prod.stock) || 0) < qty) shortStock.push(`${prod.name} (stok ${prod.stock}, butuh ${qty})`);
+            });
+            if (container.children.length === 0) addInvoiceItemRow();
+
+            const codes = list.map(p => p.poCode).join(' + ');
+            const noteParts = list.map(p => p.notes).filter(Boolean);
+            document.getElementById('inv-notes').value = codes + (noteParts.length ? ' — ' + noteParts.join('; ') : '');
+
+            const totalDp = list.reduce((s, p) => s + (Number(p.dpAmount) || 0), 0);
+            if (totalDp > 0) document.getElementById('inv-initial-pay').value = totalDp;
+
+            window.state.pendingPreIds = list.map(p => p.id);
+            switchInvoiceSubTab('ACTIVE');
+            recalcInvoiceTotals();
+
+            let msg = `${list.length} pesanan digabung ke form Invoice. Pesanan baru terhapus dari daftar setelah invoice disimpan.`;
+            if (totalDp > 0) msg += ` DP ${formatRp(totalDp)} sudah terisi di kolom Bayar Sekarang, cek rekening tujuannya.`;
+            showToast(msg);
+            if (shortStock.length) showToast('Stok kurang: ' + shortStock.join(', '), 'error');
+            if (skipped) showToast(`${skipped} item dilewati karena produknya sudah dihapus dari Inventory.`, 'error');
+        }
+
+        function renderPreInvoices() {
+            const list = window.state.preInvoices || [];
+            const badge = document.getElementById('pre-po-count-badge');
+            if (badge) badge.textContent = String(list.length);
+
+            const tbody = document.getElementById('pre-invoices-table-body');
+            if (!tbody) return;
+
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-slate-400">Belum ada pesanan PO customer. Klik "+ Catat Pesanan PO" untuk mulai.</td></tr>`;
+                updatePreSelectionBar();
+                return;
+            }
+
+            const countByCust = {};
+            list.forEach(p => { countByCust[p.customerId] = (countByCust[p.customerId] || 0) + 1; });
+
+            tbody.innerHTML = list.map(pre => {
+                const estTotal = (pre.items || []).reduce((s, it) => s + ((Number(it.qty) || 0) * (Number(it.price) || 0)), 0);
+                const itemsHtml = (pre.items || []).map(it =>
+                    `<li class="text-xs text-slate-700">• <strong>${it.qty}x</strong> ${it.name}</li>`
+                ).join('');
+                const multi = countByCust[pre.customerId] > 1;
+                return `
+                    <tr class="hover:bg-amber-50/40 transition">
+                        <td class="py-3.5 px-3 text-center">
+                            <input type="checkbox" class="pre-select-check w-4 h-4 accent-emerald-600 rounded cursor-pointer" value="${pre.id}" data-cust="${pre.customerId}" onchange="updatePreSelectionBar()">
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <p class="font-bold text-amber-950 text-xs sm:text-sm">${pre.poCode}</p>
+                            <span class="text-[11px] text-slate-400">${pre.date}</span>
+                            ${pre.notes ? `<p class="text-[11px] text-amber-800 mt-0.5">${pre.notes}</p>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <p class="font-bold text-slate-800 text-xs sm:text-sm">${pre.customerName}</p>
+                            <p class="text-[11px] text-slate-500">${pre.customerPhone || '-'}</p>
+                            ${multi ? `<button type="button" onclick="selectPreByCustomer('${pre.customerId}')" class="mt-1 px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold cursor-pointer">Pilih semua pesanan ${pre.customerName} (${countByCust[pre.customerId]})</button>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <ul class="space-y-0.5">${itemsHtml}</ul>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs">
+                            <p class="font-extrabold text-slate-800">Est: ${formatRp(estTotal)}</p>
+                            ${Number(pre.dpAmount) > 0 ? `<p class="text-emerald-700 font-semibold">DP: ${formatRp(pre.dpAmount)}</p>` : '<p class="text-slate-400">Tanpa DP</p>'}
+                        </td>
+                        <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                            <button type="button" onclick="convertPreInvoiceToInvoice('${pre.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>
+                                <span>Jadi Invoice</span>
+                            </button>
+                            <button type="button" onclick="openPreInvoiceModal('${pre.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-amber-100 hover:text-amber-800 cursor-pointer" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="deletePreInvoice('${pre.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-100 hover:text-rose-600 cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            updatePreSelectionBar();
         }
 
         // ==================== DETAIL INVOICE MODAL (TANPA BIAYA PACKING / ADMIN / SUB ONGKIR) ====================
@@ -4928,7 +5554,71 @@ onAuthStateChanged(auth, async (user) => {
         }
 
         // ==================== PENGIRIMAN, SALDO WAHANA/LINCAH & SHARE RESI WA ====================
+        // ==================== STATUS PAKET (BISA DIGANTI LANGSUNG DI TABEL) ====================
+        const SHIPMENT_STATUSES = [
+            'Menunggu Packing',
+            'Menunggu di Pick Up / Drop Off',
+            'Dikirim / Dalam Perjalanan',
+            'Terkirim / Selesai'
+        ];
+
+        function shipmentStatusClass(status) {
+            if (status === 'Terkirim / Selesai') return 'bg-emerald-100 text-emerald-700';
+            if (status === 'Dikirim / Dalam Perjalanan') return 'bg-sky-100 text-sky-700';
+            if (status === 'Menunggu di Pick Up / Drop Off') return 'bg-violet-100 text-violet-800';
+            return 'bg-amber-100 text-amber-800';
+        }
+
+        function buildShipmentStatusSelect(s) {
+            const opts = SHIPMENT_STATUSES.map(st =>
+                `<option value="${st}" ${st === s.status ? 'selected' : ''}>${st}</option>`
+            ).join('');
+            return `<select onchange="updateShipmentStatus('${s.id}', this.value)" class="max-w-[190px] px-2.5 py-1.5 rounded-full text-[11px] font-bold border-0 outline-none cursor-pointer ${shipmentStatusClass(s.status)}">${opts}</select>`;
+        }
+
+        function updateShipmentStatus(shipId, newStatus) {
+            const idx = window.state.shipments.findIndex(x => x.id === shipId);
+            if (idx === -1) return;
+            window.state.shipments[idx].status = newStatus;
+            saveData();
+            showToast(`Status paket: ${newStatus}`);
+        }
+
+        // ==================== AUTO ISI DATA PENGIRIMAN DARI NO. INVOICE ====================
+        function populateShipInvoiceDatalist() {
+            const dl = document.getElementById('ship-inv-list');
+            if (!dl) return;
+            dl.innerHTML = [...window.state.invoices]
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+                .map(i => `<option value="${i.invoiceNumber}">${i.customerName}</option>`).join('');
+        }
+
+        function onShipInvoiceNumberInput() {
+            if (document.getElementById('ship-id').value) return; // hanya saat tambah pengiriman baru
+            const val = document.getElementById('ship-inv-number').value.trim().toLowerCase();
+            if (!val) return;
+            const inv = window.state.invoices.find(i => (i.invoiceNumber || '').toLowerCase() === val);
+            if (!inv) return;
+
+            document.getElementById('ship-recipient').value = inv.customerName || '';
+            document.getElementById('ship-phone').value = inv.customerPhone || '';
+            document.getElementById('ship-address').value = inv.customerAddress || '';
+            populateCourierSelect('ship-courier', inv.courier || 'Wahana');
+            document.getElementById('ship-cost').value = Number(inv.shipping) || 0;
+
+            const courierAcc = window.state.accounts.find(a => a.name.toLowerCase().includes((inv.courier || '').toLowerCase()));
+            if (courierAcc) document.getElementById('ship-pay-account').value = courierAcc.id;
+
+            const already = window.state.shipments.find(x => x.invoiceId === inv.id || (x.invoiceNumber || '').toLowerCase() === val);
+            if (already) {
+                showToast('Invoice ini sudah punya data pengiriman. Pakai tombol "Input Resi" di tabel supaya tidak dobel.', 'info');
+            } else {
+                showToast(`Data ${inv.invoiceNumber} terisi otomatis.`);
+            }
+        }
+
         function openShipmentModal(shipId = null) {
+            populateShipInvoiceDatalist();
             const accSelect = document.getElementById('ship-pay-account');
             accSelect.innerHTML = `<option value="">-- Tidak potong saldo --</option>` +
                 window.state.accounts.map(a => `<option value="${a.id}">${a.name} (${formatRp(a.balance)})</option>`).join('');
@@ -4972,6 +5662,7 @@ onAuthStateChanged(auth, async (user) => {
             }
             document.getElementById('modal-shipment').classList.remove('hidden');
         }
+
 
         function saveShipment(e) {
             e.preventDefault();
@@ -5037,7 +5728,8 @@ onAuthStateChanged(auth, async (user) => {
                 if (idx !== -1) window.state.shipments[idx] = { ...window.state.shipments[idx], ...payload };
                 showToast('Data pengiriman & potongan saldo diperbarui!');
             } else {
-                window.state.shipments.push({ id: targetShipId, invoiceId: '', ...payload });
+                const _matchInv = (window.state.invoices || []).find(i => (i.invoiceNumber || '').toLowerCase() === (invNum || '').toLowerCase());
+                window.state.shipments.push({ id: targetShipId, invoiceId: _matchInv ? _matchInv.id : '', ...payload });
                 showToast('Data pengiriman ditambahkan!');
             }
             saveData();
@@ -5110,11 +5802,7 @@ onAuthStateChanged(auth, async (user) => {
             }
 
             tbody.innerHTML = filtered.map(s => {
-                const statusBadge = s.status === 'Terkirim / Selesai'
-                    ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Terkirim / Selesai</span>'
-                    : s.status === 'Dikirim / Dalam Perjalanan'
-                        ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-700">Dikirim</span>'
-                        : '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Menunggu Packing</span>';
+                const statusBadge = buildShipmentStatusSelect(s);
 
                 const custShip = Number(s.shippingCost) || 0;
                 const actualShip = Number(s.actualShippingCost) || 0;
@@ -6067,6 +6755,7 @@ onAuthStateChanged(auth, async (user) => {
                 customers: window.state.customers,
                 purchases: window.state.purchases,
                 debts: window.state.debts,
+                preInvoices: window.state.preInvoices,
                 invoices: window.state.invoices,
                 shipments: window.state.shipments,
                 transactions: window.state.transactions,
@@ -6231,7 +6920,31 @@ onAuthStateChanged(auth, async (user) => {
                 const paid = Number(d.paidAmount) || 0;
                 const rem = Math.max(0, total - paid);
                 const isLunas = rem === 0;
-                const lastHist = (d.history || [])[0];
+                const histChrono = [...(d.history || [])].reverse();
+                let runPaid = 0;
+                const histWithRem = histChrono.map(h => {
+                    runPaid += Number(h.amount) || 0;
+                    return { ...h, remainingAfter: Math.max(0, total - runPaid) };
+                }).reverse();
+                const histHtml = histWithRem.length === 0
+                    ? '<p class="text-[11px] text-slate-400">Belum ada catatan pembayaran / potongan.</p>'
+                    : `
+                        <div class="space-y-1.5">
+                            <p class="text-[11px] font-bold text-slate-700">Catatan Pembayaran (${histWithRem.length})</p>
+                            <div class="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                                ${histWithRem.map(h => `
+                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-slate-800">${h.date} • ${h.source}</p>
+                                            ${h.note ? `<p class="text-slate-500">${h.note}</p>` : ''}
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <p class="font-extrabold text-emerald-700">- ${formatRp(h.amount)}</p>
+                                            <p class="text-slate-500">Sisa utang: <strong class="${h.remainingAfter === 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatRp(h.remainingAfter)}</strong></p>
+                                        </div>
+                                    </div>`).join('')}
+                            </div>
+                        </div>`;
 
                 return `
                     <div class="bg-white rounded-2xl border border-lilac-200/80 p-4 shadow-2xs space-y-3">
@@ -6258,7 +6971,7 @@ onAuthStateChanged(auth, async (user) => {
                                 <p class="font-extrabold text-rose-600">${formatRp(rem)}</p>
                             </div>
                         </div>
-                        ${lastHist ? `<p class="text-[11px] text-slate-500">Terakhir: <strong>${formatRp(lastHist.amount)}</strong> (${lastHist.source}) ${lastHist.note ? `— ${lastHist.note}` : ''}</p>` : ''}
+                        ${histHtml}
                         <div class="flex items-center justify-end gap-1.5 pt-1">
                             ${!isLunas ? `<button type="button" onclick="openPayDebtModal('${d.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">+ Catat Potongan / Bayar</button>` : ''}
                             <button type="button" onclick="deleteDebt('${d.id}')" class="p-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 text-rose-500 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
@@ -6267,6 +6980,10 @@ onAuthStateChanged(auth, async (user) => {
                 `;
             }).join('');
         }
+
+	window.openShipmentModal = openShipmentModal;
+        window.saveShipment = saveShipment;
+        window.deleteShipment = deleteShipment;
 
         // ==================== BOOTSTRAP ====================
         window.addEventListener('DOMContentLoaded', () => {
