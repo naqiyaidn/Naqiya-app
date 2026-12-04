@@ -103,6 +103,16 @@
                 <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400 font-medium">atau akses instan</span></div>
             </div>
 
+            <button type="button" onclick="loginWithGmail()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-lilac-50 text-slate-800 border border-lilac-300 font-extrabold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer">
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.22z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+    </svg>
+    <span>Masuk dengan Akun Gmail</span>
+</button>
+
             <div class="space-y-2.5">
                 <button type="button" onclick="quickLogin('admin')" class="w-full py-2.5 px-4 rounded-xl bg-lilac-100 hover:bg-lilac-200/80 text-lilac-900 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer">
                     <i data-lucide="sparkles" class="w-4 h-4 text-lilac-700"></i>
@@ -1745,69 +1755,126 @@
     <!-- ==================== APPLICATION SCRIPT (WITH OPTIONAL FIREBASE CLOUD SYNC + INSTANT LOCAL STATE) ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        window.cloudSync = {
-            enabled: false,
-            db: null,
-            user: null,
-            appId: typeof __app_id !== 'undefined' ? __app_id : 'naqiya-app-id',
-            async init() {
-                try {
-                    if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
-                    const config = JSON.parse(__firebase_config);
-                    const app = initializeApp(config);
-                    const auth = getAuth(app);
-                    this.db = getFirestore(app);
+const firebaseConfig = {
+  apiKey: "AIzaSyDeXUooC2rCO98N8b4wL3Ax25TP_DRRTl8",
+  authDomain: "naqiya-app.firebaseapp.com",
+  projectId: "naqiya-app",
+  storageBucket: "naqiya-app.firebasestorage.app",
+  messagingSenderId: "160388626453",
+  appId: "1:160388626453:web:9f71eb88f550be99c2f61c",
+  measurementId: "G-9SMM2Q6070"
+};
 
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                        this.user = cred.user;
-                    } else {
-                        const cred = await signInAnonymously(auth);
-                        this.user = cred.user;
-                    }
-                    this.enabled = Boolean(this.user && this.db);
-                    if (this.enabled) {
-                        await this.pullFromCloud();
-                    }
-                } catch (err) {
-                    console.warn('Cloud sync fallback to device memory:', err);
-                    this.enabled = false;
-                }
-            },
-            async pullFromCloud() {
-                if (!this.enabled || !this.user || !this.db) return;
-                try {
-                    const ref = doc(this.db, 'artifacts', this.appId, 'users', this.user.uid, 'naqiya_store', 'main_state');
-                    const snap = await getDoc(ref);
-                    if (snap.exists() && snap.data()?.payloadJson) {
-                        const parsed = JSON.parse(snap.data().payloadJson);
-                        if (typeof window.applyLoadedState === 'function') {
-                            window.applyLoadedState(parsed);
-                            window.refreshAllUI();
-                        }
-                    }
-                } catch (e) {
-                    console.warn('Cloud pull skipped:', e);
-                }
-            },
-            async pushToCloud(payloadObj) {
-                if (!this.enabled || !this.user || !this.db) return;
-                try {
-                    const ref = doc(this.db, 'artifacts', this.appId, 'users', this.user.uid, 'naqiya_store', 'main_state');
-                    await setDoc(ref, {
-                        payloadJson: JSON.stringify(payloadObj),
-                        updatedAt: new Date().toISOString()
-                    }, { merge: true });
-                } catch (e) {
-                    console.warn('Cloud push skipped:', e);
-                }
-            }
-        };
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
 
-        window.cloudSync.init();
+function getUserDocRef(uid) {
+  return doc(db, "users", uid, "bookkeeping", "main_state");
+}
+
+window.loginWithGmail = async function () {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (err?.code === "auth/popup-blocked" || err?.code === "auth/operation-not-supported-in-this-environment") {
+      await signInWithRedirect(auth, provider);
+    } else {
+      console.error("Login Gmail gagal:", err);
+      if (typeof showToast === "function") {
+        showToast("Login Gmail gagal: " + (err?.message || "Coba lagi"), "error");
+      }
+    }
+  }
+};
+
+window.logoutGmail = async function () {
+  try {
+    await signOut(auth);
+  } catch (err) {
+    console.warn("Logout error:", err);
+  }
+  if (typeof handleLogout === "function") {
+    handleLogout();
+  }
+};
+
+window.cloudSync = {
+  enabled: false,
+  user: null,
+  async pullFromCloud(uid) {
+    try {
+      const snap = await getDoc(getUserDocRef(uid));
+      if (snap.exists() && snap.data()?.payloadJson) {
+        const parsed = JSON.parse(snap.data().payloadJson);
+        if (typeof window.applyLoadedState === "function") {
+          window.applyLoadedState(parsed);
+          window.refreshAllUI();
+        }
+      } else if (typeof window.initFreshEmptyData === "function") {
+        window.initFreshEmptyData();
+      }
+    } catch (e) {
+      console.warn("Gagal ambil data cloud:", e);
+    }
+  },
+  async pushToCloud(payloadObj) {
+    const activeUser = auth.currentUser || this.user;
+    if (!activeUser) return;
+    try {
+      await setDoc(
+        getUserDocRef(activeUser.uid),
+        {
+          email: activeUser.email || "",
+          payloadJson: JSON.stringify(payloadObj),
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
+    } catch (e) {
+      console.warn("Gagal simpan ke cloud:", e);
+    }
+  }
+};
+
+getRedirectResult(auth).catch(() => {});
+
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    window.cloudSync.enabled = true;
+    window.cloudSync.user = user;
+    if (typeof enterAppSession === "function") {
+      enterAppSession({
+        uid: user.uid,
+        name: user.displayName || user.email?.split("@")[0] || "Gina Rizqi Aulia",
+        email: user.email || ""
+      });
+    }
+    await window.cloudSync.pullFromCloud(user.uid);
+  } else {
+    window.cloudSync.enabled = false;
+    window.cloudSync.user = null;
+  }
+});
+
     </script>
 
     <script>
