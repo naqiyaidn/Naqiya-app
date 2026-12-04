@@ -860,6 +860,10 @@
                 <i data-lucide="truck" class="w-4 h-4"></i>
                 <span>Supplier</span>
             </button>
+            <button type="button" onclick="navigate('debts')" data-nav="debts" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold shrink-0 cursor-pointer">
+                <i data-lucide="hand-coins" class="w-4 h-4"></i>
+                <span>Utang</span>
+            </button>
             <button type="button" onclick="navigate('inventory')" data-nav="inventory" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold shrink-0 cursor-pointer">
                 <i data-lucide="book-open" class="w-4 h-4"></i>
                 <span>Produk</span>
@@ -5960,6 +5964,7 @@ onAuthStateChanged(auth, async (user) => {
                 inventory: window.state.inventory,
                 customers: window.state.customers,
                 purchases: window.state.purchases,
+                debts: window.state.debts,
                 invoices: window.state.invoices,
                 shipments: window.state.shipments,
                 transactions: window.state.transactions,
