@@ -362,6 +362,21 @@
                         </div>
                     </div>
 
+                    <div class="bg-white rounded-2xl border border-amber-200/70 p-5 shadow-2xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Tracker PO & Barang Akan Ready</h2>
+                                <p id="dash-po-tracker-sub" class="text-xs text-slate-500"></p>
+                            </div>
+                            <button type="button" onclick="openRunningPOModal()" class="px-3 py-1.5 rounded-xl bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer">Lihat Semua</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 mb-3">
+                            <button type="button" id="trk-tab-running" onclick="setTrackerTab('RUNNING')">PO Berjalan <span id="trk-count-running">0</span></button>
+                            <button type="button" id="trk-tab-ready" onclick="setTrackerTab('READY')">Barang Akan Ready <span id="trk-count-ready">0</span></button>
+                        </div>
+                        <div id="dash-po-tracker-list" class="space-y-2"></div>
+                    </div>
+
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div class="bg-white rounded-2xl border border-lilac-200/70 p-5 shadow-2xs">
                             <div class="flex items-center justify-between mb-3">
@@ -1513,6 +1528,48 @@
                     <button type="submit" id="inv-submit-btn" class="flex-1 py-2.5 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-sm font-bold shadow-xs cursor-pointer">Simpan & Terbitkan Invoice</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal: Daftar PO Berjalan & Barang Akan Ready -->
+    <div id="modal-po-running" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-amber-200 max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-amber-100 shrink-0 bg-amber-50/70 space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-800" id="rpo-title">Daftar PO Berjalan</h3>
+                    <button type="button" onclick="closeModal('modal-po-running')" class="p-1.5 rounded-lg text-slate-400 hover:bg-amber-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="rpo-tab-running" onclick="setTrackerTab('RUNNING')">PO Berjalan (Jadwal Close PO)</button>
+                        <button type="button" id="rpo-tab-ready" onclick="setTrackerTab('READY')">Barang Akan Ready (PO Supplier)</button>
+                    </div>
+                    <select id="rpo-filter" onchange="renderRunningPOs()" class="px-3 py-1.5 rounded-xl border border-amber-200 text-xs font-bold bg-white outline-none"></select>
+                </div>
+            </div>
+            <div id="rpo-body" class="p-5 sm:p-6 space-y-3 overflow-y-auto flex-1 text-xs sm:text-sm"></div>
+            <div class="px-5 sm:px-6 py-4 border-t border-amber-100 bg-amber-50/60 flex flex-wrap justify-between gap-2 shrink-0">
+                <button type="button" id="rpo-open-menu" onclick="openTrackerSourceMenu()" class="px-4 py-2 rounded-xl bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer">Buka menu</button>
+                <button type="button" onclick="closeModal('modal-po-running')" class="px-5 py-2 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-xs font-bold cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Detail Pembayaran Utang -->
+    <div id="modal-debt-detail" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-lilac-200 max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-lilac-100 shrink-0 bg-lilac-50/70">
+                <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-lilac-200 text-lilac-900 text-[10px] font-extrabold uppercase">Riwayat Pembayaran Utang</span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-800 mt-0.5" id="debt-detail-title">Detail Utang</h3>
+                </div>
+                <button type="button" onclick="closeModal('modal-debt-detail')" class="p-1.5 rounded-lg text-slate-400 hover:bg-lilac-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="debt-detail-body" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs sm:text-sm"></div>
+            <div class="px-5 sm:px-6 py-4 border-t border-lilac-100 bg-lilac-50/80 flex flex-wrap justify-between gap-2 shrink-0">
+                <button type="button" onclick="closeModal('modal-debt-detail')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer">Tutup</button>
+                <button type="button" id="debt-detail-pay-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">+ Catat Potongan / Bayar</button>
+            </div>
         </div>
     </div>
 
@@ -2974,7 +3031,261 @@ onAuthStateChanged(auth, async (user) => {
         }
 
         // ==================== DASHBOARD RENDERER ====================
+        // ==================== TRACKER: PO BERJALAN (PRODUK) & BARANG AKAN READY (PO SUPPLIER) ====================
+        function trackerTabClass(active) {
+            return active
+                ? 'px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer'
+                : 'px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold cursor-pointer';
+        }
+
+        function getProductPoRows() {
+            const rows = [];
+            (window.state.inventory || []).forEach(p => {
+                const info = getClosePoInfo(p);
+                if (!info) return;
+                const closeTime = new Date(p.closePo).getTime();
+                const bookings = [];
+                (window.state.preInvoices || []).forEach(pre => {
+                    (pre.items || []).forEach(it => {
+                        if (it.productId === p.id) bookings.push({ customer: pre.customerName, qty: Number(it.qty) || 0, code: pre.poCode });
+                    });
+                });
+                const booked = bookings.reduce((s, b) => s + b.qty, 0);
+                const supplierPos = [];
+                (window.state.purchases || []).forEach(po => {
+                    if (po.status === 'COMPLETED') return;
+                    (po.items || []).forEach(it => {
+                        if (it.productId === p.id) {
+                            supplierPos.push({
+                                poNumber: po.poNumber, supplier: po.supplierName || '-',
+                                ordered: Number(it.orderedQty) || 0, received: Number(it.receivedQty) || 0,
+                                etaDate: po.etaDate || ''
+                            });
+                        }
+                    });
+                });
+                const stock = Number(p.stock) || 0;
+                rows.push({
+                    p, info, closeTime, closed: info.closed, booked, bookings, supplierPos,
+                    stock, free: Math.max(0, stock - booked),
+                    days: Math.ceil((closeTime - Date.now()) / 86400000)
+                });
+            });
+            rows.sort((a, b) => {
+                if (a.closed !== b.closed) return a.closed ? 1 : -1;
+                return a.closeTime - b.closeTime;
+            });
+            return rows;
+        }
+
+        function getReadySoonRows() {
+            const today = new Date(todayStr() + 'T00:00:00');
+            const rows = [];
+            (window.state.purchases || []).forEach(po => {
+                if (po.status === 'COMPLETED') return;
+                (po.items || []).forEach(it => {
+                    const ordered = Number(it.orderedQty) || 0;
+                    const received = Number(it.receivedQty) || 0;
+                    const remaining = ordered - received;
+                    if (remaining <= 0) return;
+                    let days = null;
+                    if (po.etaDate) {
+                        const d = new Date(po.etaDate + 'T00:00:00');
+                        if (!isNaN(d.getTime())) days = Math.round((d.getTime() - today.getTime()) / 86400000);
+                    }
+                    rows.push({
+                        poId: po.id, poNumber: po.poNumber, supplier: po.supplierName || '-',
+                        name: it.name, ordered, received, remaining, days,
+                        etaDate: po.etaDate || '', booked: getBookedPoQty(it.productId)
+                    });
+                });
+            });
+            rows.sort((a, b) => {
+                if (a.days === null && b.days === null) return 0;
+                if (a.days === null) return 1;
+                if (b.days === null) return -1;
+                return a.days - b.days;
+            });
+            return rows;
+        }
+
+        function buildProductPoRowHtml(r, detailed) {
+            const stageChip = r.closed
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">PO ditutup • menunggu ready</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">PO dibuka</span>';
+            const supplierLine = r.supplierPos.length
+                ? `<p class="text-[11px] text-slate-500">Di PO supplier: ${r.supplierPos.map(sp => `<strong>${sp.poNumber}</strong> (${sp.supplier}) ready ${sp.received}/${sp.ordered}${sp.etaDate ? `, ETA ${sp.etaDate}` : ''}`).join('; ')}</p>`
+                : '';
+            const bookingLine = detailed && r.bookings.length
+                ? `<p class="text-[11px] text-slate-600">Dipesan oleh: ${r.bookings.map(b => `${b.customer} (${b.qty})`).join(', ')}</p>`
+                : '';
+            return `
+                <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-100 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs sm:text-sm font-bold text-slate-800 ${detailed ? '' : 'truncate'}">${r.p.name}</p>
+                            <p class="text-[11px] text-slate-400 font-mono">${r.p.sku || ''}</p>
+                        </div>
+                        <div class="shrink-0 flex flex-col items-end gap-1">
+                            <span class="px-2 py-0.5 rounded border text-[10px] font-bold ${r.info.cls}">⏰ ${r.info.text}</span>
+                            ${stageChip}
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+                        <span>Dipesan customer: <strong class="text-amber-800">${r.booked} pcs</strong></span>
+                        <span>Stok ready: <strong>${r.stock} pcs</strong></span>
+                        <span>Sisa bebas: <strong>${r.free} pcs</strong></span>
+                    </div>
+                    ${bookingLine}
+                    ${supplierLine}
+                    <div class="flex flex-wrap justify-end gap-1.5 pt-0.5">
+                        <button type="button" onclick="${detailed ? "closeModal('modal-po-running'); " : ''}openProductModal('${r.p.id}')" class="px-2 py-0.5 rounded-lg bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-[10px] font-bold cursor-pointer">Edit Produk</button>
+                        <button type="button" onclick="finishProductPo('${r.p.id}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer" title="Hapus Jadwal Close PO karena buku sudah ready">Sudah Ready</button>
+                    </div>
+                </div>`;
+        }
+
+        function buildReadyRowHtml(r, detailed) {
+            let etaBadge;
+            if (r.days === null) etaBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">ETA belum diisi</span>';
+            else if (r.days < 0) etaBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Terlambat ${Math.abs(r.days)} hari</span>`;
+            else if (r.days === 0) etaBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Ready hari ini</span>';
+            else if (r.days <= 7) etaBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Segera ready • ${r.days} hari lagi</span>`;
+            else etaBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">${r.days} hari lagi</span>`;
+            const pct = r.ordered > 0 ? Math.min(100, Math.round((r.received / r.ordered) * 100)) : 0;
+            return `
+                <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-100 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs sm:text-sm font-bold text-slate-800 ${detailed ? '' : 'truncate'}">${r.name}</p>
+                            <p class="text-[11px] text-slate-500 ${detailed ? '' : 'truncate'}">${r.poNumber} • ${r.supplier}${r.etaDate ? ` • ETA ${r.etaDate}` : ''}</p>
+                        </div>
+                        <div class="shrink-0 text-right">${etaBadge}</div>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-amber-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span class="text-slate-600">Ready <strong>${r.received}</strong> / ${r.ordered} pcs • Sisa <strong class="text-amber-800">${r.remaining} pcs</strong>${r.booked > 0 ? ` • <span class="text-emerald-700 font-semibold">Dibooking customer: ${r.booked} pcs</span>` : ''}</span>
+                        <span class="flex gap-1.5">
+                            ${detailed ? `<button type="button" onclick="closeModal('modal-po-running'); openPurchaseModal('${r.poId}')" class="px-2 py-0.5 rounded-lg bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-[10px] font-bold cursor-pointer">Edit PO</button>` : ''}
+                            <button type="button" onclick="${detailed ? "closeModal('modal-po-running'); " : ''}openPOReadyModal('${r.poId}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Ceklis Ready</button>
+                        </span>
+                    </div>
+                </div>`;
+        }
+
+        function finishProductPo(productId) {
+            const idx = window.state.inventory.findIndex(p => p.id === productId);
+            if (idx === -1) return;
+            window.state.inventory[idx].closePo = '';
+            saveData();
+            showToast(`${window.state.inventory[idx].name} dihapus dari PO Berjalan. Jadwal Close PO bisa diisi lagi lewat Edit Produk.`, 'info');
+        }
+
+        function setTrackerTab(tab) {
+            window.state.trackerTab = tab;
+            renderPoTracker();
+            if (!document.getElementById('modal-po-running').classList.contains('hidden')) {
+                syncRpoFilterOptions();
+                renderRunningPOs();
+            }
+        }
+
+        function syncRpoFilterOptions() {
+            const sel = document.getElementById('rpo-filter');
+            const tab = window.state.trackerTab || 'RUNNING';
+            sel.innerHTML = tab === 'RUNNING'
+                ? `<option value="ALL">Semua PO Berjalan</option>
+                   <option value="OPEN">PO masih dibuka</option>
+                   <option value="SOON">Segera close (≤ 3 hari)</option>
+                   <option value="CLOSED">Sudah ditutup (menunggu ready)</option>`
+                : `<option value="ALL">Semua Barang Akan Ready</option>
+                   <option value="SOON">Segera ready (≤ 7 hari)</option>
+                   <option value="LATE">Terlambat</option>
+                   <option value="NOETA">ETA belum diisi</option>`;
+            sel.value = 'ALL';
+        }
+
+        function openTrackerSourceMenu() {
+            closeModal('modal-po-running');
+            navigate((window.state.trackerTab || 'RUNNING') === 'RUNNING' ? 'inventory' : 'purchases');
+        }
+
+        function openRunningPOModal(tab = null) {
+            if (tab) window.state.trackerTab = tab;
+            syncRpoFilterOptions();
+            renderRunningPOs();
+            document.getElementById('modal-po-running').classList.remove('hidden');
+            safeIcons();
+        }
+
+        function renderRunningPOs() {
+            const tab = window.state.trackerTab || 'RUNNING';
+            const filter = document.getElementById('rpo-filter').value;
+            document.getElementById('rpo-tab-running').className = trackerTabClass(tab === 'RUNNING');
+            document.getElementById('rpo-tab-ready').className = trackerTabClass(tab === 'READY');
+            document.getElementById('rpo-open-menu').textContent = tab === 'RUNNING' ? 'Buka menu Inventory' : 'Buka menu PO & Supplier';
+
+            const body = document.getElementById('rpo-body');
+            if (tab === 'RUNNING') {
+                const all = getProductPoRows();
+                const list = all.filter(r =>
+                    filter === 'ALL' ? true
+                    : filter === 'OPEN' ? !r.closed
+                    : filter === 'SOON' ? (!r.closed && r.days <= 3)
+                    : r.closed
+                );
+                document.getElementById('rpo-title').textContent = `PO Berjalan (${list.length}${filter !== 'ALL' ? ' dari ' + all.length : ''} judul)`;
+                body.innerHTML = list.length === 0
+                    ? '<div class="p-8 text-center rounded-2xl border border-dashed border-amber-200 text-xs text-slate-400">Belum ada produk dengan Jadwal Close PO. Isi lewat Inventory → Edit Produk → Jadwal Close PO.</div>'
+                    : list.map(r => buildProductPoRowHtml(r, true)).join('');
+            } else {
+                const all = getReadySoonRows();
+                const list = all.filter(r =>
+                    filter === 'ALL' ? true
+                    : filter === 'SOON' ? (r.days !== null && r.days >= 0 && r.days <= 7)
+                    : filter === 'LATE' ? (r.days !== null && r.days < 0)
+                    : r.days === null
+                );
+                document.getElementById('rpo-title').textContent = `Barang Akan Ready (${list.length}${filter !== 'ALL' ? ' dari ' + all.length : ''} judul)`;
+                body.innerHTML = list.length === 0
+                    ? '<div class="p-8 text-center rounded-2xl border border-dashed border-amber-200 text-xs text-slate-400">Tidak ada barang yang sedang ditunggu dari PO supplier.</div>'
+                    : list.map(r => buildReadyRowHtml(r, true)).join('');
+            }
+            safeIcons();
+        }
+
+        function renderPoTracker() {
+            const listEl = document.getElementById('dash-po-tracker-list');
+            if (!listEl) return;
+            const tab = window.state.trackerTab || 'RUNNING';
+            const running = getProductPoRows();
+            const ready = getReadySoonRows();
+
+            document.getElementById('trk-tab-running').className = trackerTabClass(tab === 'RUNNING');
+            document.getElementById('trk-tab-ready').className = trackerTabClass(tab === 'READY');
+            document.getElementById('trk-count-running').textContent = running.length;
+            document.getElementById('trk-count-ready').textContent = ready.length;
+            document.getElementById('dash-po-tracker-sub').textContent = tab === 'RUNNING'
+                ? 'Buku yang punya Jadwal Close PO di Inventory, diurutkan dari close terdekat'
+                : 'Barang dari PO supplier yang belum lengkap, diurutkan dari ETA terdekat';
+
+            const rows = tab === 'RUNNING' ? running : ready;
+            if (rows.length === 0) {
+                listEl.innerHTML = tab === 'RUNNING'
+                    ? '<p class="text-xs text-slate-400 text-center py-6">Belum ada buku dengan Jadwal Close PO. Isi di Inventory → Edit Produk → Jadwal Close PO.</p>'
+                    : '<p class="text-xs text-slate-400 text-center py-6">Tidak ada barang yang sedang ditunggu dari PO supplier.</p>';
+                return;
+            }
+            const MAX_ROWS = 6;
+            const more = rows.length > MAX_ROWS
+                ? `<button type="button" onclick="openRunningPOModal()" class="w-full py-1.5 text-[11px] font-bold text-lilac-700 hover:underline cursor-pointer">+ ${rows.length - MAX_ROWS} judul lainnya, lihat semua</button>`
+                : '';
+            listEl.innerHTML = rows.slice(0, MAX_ROWS).map(r => tab === 'RUNNING' ? buildProductPoRowHtml(r, false) : buildReadyRowHtml(r, false)).join('') + more;
+            safeIcons();
+        }
+
         function renderDashboard() {
+            renderPoTracker();
             const { accounts, invoices, transactions, customers, shipments } = window.state;
             const currentMonth = todayStr().slice(0, 7);
 
@@ -6895,6 +7206,84 @@ ${closeBadge}
             showToast('Catatan utang dihapus.', 'info');
         }
 
+        function getDebtHistoryWithRemaining(d) {
+            const total = Number(d.totalAmount) || 0;
+            let run = 0;
+            return [...(d.history || [])].reverse().map(h => {
+                run += Number(h.amount) || 0;
+                return { ...h, remainingAfter: Math.max(0, total - run) };
+            }).reverse();
+        }
+
+        function openDebtDetailModal(debtId) {
+            const d = (window.state.debts || []).find(x => x.id === debtId);
+            if (!d) return;
+            const total = Number(d.totalAmount) || 0;
+            const paid = Number(d.paidAmount) || 0;
+            const rem = Math.max(0, total - paid);
+            const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+            const hist = getDebtHistoryWithRemaining(d);
+
+            document.getElementById('debt-detail-title').textContent = `${d.partyName} — Pembayaran Utang`;
+            const payBtn = document.getElementById('debt-detail-pay-btn');
+            payBtn.classList.toggle('hidden', rem === 0);
+            payBtn.onclick = () => { closeModal('modal-debt-detail'); openPayDebtModal(d.id); };
+
+            const rows = hist.length === 0
+                ? '<div class="p-8 text-center rounded-2xl border border-dashed border-lilac-200 text-xs text-slate-400">Belum ada catatan pembayaran / potongan untuk utang ini.</div>'
+                : `
+                    <div class="border border-lilac-200 rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-lilac-100/80 border-b border-lilac-200 text-[10px] font-extrabold text-slate-600 uppercase">
+                                        <th class="py-2.5 px-3">Tanggal & Sumber</th>
+                                        <th class="py-2.5 px-3 text-right">Nominal</th>
+                                        <th class="py-2.5 px-3 text-right">Sisa Utang</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${hist.map((h, i) => `
+                                        <tr class="border-b border-slate-100 last:border-0">
+                                            <td class="py-2.5 px-3">
+                                                <p class="font-bold text-slate-800">${h.date}${i === 0 ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-lilac-100 text-lilac-900 text-[9px] font-bold">Terbaru</span>' : ''}</p>
+                                                <p class="text-[11px] text-slate-500">${h.source}</p>
+                                                ${h.note ? `<p class="text-[11px] text-slate-400">${h.note}</p>` : ''}
+                                            </td>
+                                            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">- ${formatRp(h.amount)}</td>
+                                            <td class="py-2.5 px-3 text-right font-bold whitespace-nowrap ${h.remainingAfter === 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatRp(h.remainingAfter)}</td>
+                                        </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>`;
+
+            document.getElementById('debt-detail-body').innerHTML = `
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="p-3 rounded-2xl bg-lilac-100/70 border border-lilac-200">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Utang Awal</p>
+                        <p class="text-sm sm:text-base font-extrabold text-lilac-950 mt-0.5">${formatRp(total)}</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Terpotong / Bayar</p>
+                        <p class="text-sm sm:text-base font-extrabold text-emerald-800 mt-0.5">${formatRp(paid)}</p>
+                    </div>
+                    <div class="p-3 rounded-2xl ${rem > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'} border">
+                        <p class="text-[10px] font-bold text-slate-500 uppercase">Sisa Utang</p>
+                        <p class="text-sm sm:text-base font-extrabold ${rem > 0 ? 'text-rose-700' : 'text-emerald-700'} mt-0.5">${formatRp(rem)}</p>
+                    </div>
+                </div>
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[11px] text-slate-500"><span>Dicatat: ${d.date}${d.note ? ` • ${d.note}` : ''}</span><span class="font-bold text-slate-700">${pct}% terbayar</span></div>
+                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
+                </div>
+                <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Catatan Pembayaran (${hist.length})</h4>
+                ${rows}
+            `;
+            document.getElementById('modal-debt-detail').classList.remove('hidden');
+            safeIcons();
+        }
+
         function renderDebts() {
             const listEl = document.getElementById('debts-list-container');
             if (!listEl) return;
@@ -6920,31 +7309,11 @@ ${closeBadge}
                 const paid = Number(d.paidAmount) || 0;
                 const rem = Math.max(0, total - paid);
                 const isLunas = rem === 0;
-                const histChrono = [...(d.history || [])].reverse();
-                let runPaid = 0;
-                const histWithRem = histChrono.map(h => {
-                    runPaid += Number(h.amount) || 0;
-                    return { ...h, remainingAfter: Math.max(0, total - runPaid) };
-                }).reverse();
-                const histHtml = histWithRem.length === 0
+                const histWithRem = getDebtHistoryWithRemaining(d);
+                const lastH = histWithRem[0];
+                const histHtml = !lastH
                     ? '<p class="text-[11px] text-slate-400">Belum ada catatan pembayaran / potongan.</p>'
-                    : `
-                        <div class="space-y-1.5">
-                            <p class="text-[11px] font-bold text-slate-700">Catatan Pembayaran (${histWithRem.length})</p>
-                            <div class="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                                ${histWithRem.map(h => `
-                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] flex items-start justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <p class="font-bold text-slate-800">${h.date} • ${h.source}</p>
-                                            ${h.note ? `<p class="text-slate-500">${h.note}</p>` : ''}
-                                        </div>
-                                        <div class="text-right shrink-0">
-                                            <p class="font-extrabold text-emerald-700">- ${formatRp(h.amount)}</p>
-                                            <p class="text-slate-500">Sisa utang: <strong class="${h.remainingAfter === 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatRp(h.remainingAfter)}</strong></p>
-                                        </div>
-                                    </div>`).join('')}
-                            </div>
-                        </div>`;
+                    : `<p class="text-[11px] text-slate-500">Terakhir: <strong>${formatRp(lastH.amount)}</strong> (${lastH.source}) • ${histWithRem.length} catatan pembayaran</p>`;
 
                 return `
                     <div class="bg-white rounded-2xl border border-lilac-200/80 p-4 shadow-2xs space-y-3">
@@ -6973,6 +7342,7 @@ ${closeBadge}
                         </div>
                         ${histHtml}
                         <div class="flex items-center justify-end gap-1.5 pt-1">
+                            <button type="button" onclick="openDebtDetailModal('${d.id}')" class="px-3 py-1.5 rounded-xl bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer">Detail Pembayaran</button>
                             ${!isLunas ? `<button type="button" onclick="openPayDebtModal('${d.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">+ Catat Potongan / Bayar</button>` : ''}
                             <button type="button" onclick="deleteDebt('${d.id}')" class="p-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 text-rose-500 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                         </div>
