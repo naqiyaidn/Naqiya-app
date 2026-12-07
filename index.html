@@ -100,7 +100,7 @@
 
             <div class="relative my-5">
                 <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-lilac-200/70"></div></div>
-                <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400 font-medium">atau akses instan</span></div>
+                <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400 font-medium">atau</span></div>
             </div>
 
             <button type="button" onclick="loginWithGmail()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-lilac-50 text-slate-800 border border-lilac-300 font-extrabold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer">
@@ -112,17 +112,7 @@
     </svg>
     <span>Masuk dengan Akun Gmail</span>
 </button>
-
-            <div class="space-y-2.5">
-                <button type="button" onclick="quickLogin('admin')" class="w-full py-2.5 px-4 rounded-xl bg-lilac-100 hover:bg-lilac-200/80 text-lilac-900 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer">
-                    <i data-lucide="sparkles" class="w-4 h-4 text-lilac-700"></i>
-                    <span>Masuk Cepat (Gina Rizqi Aulia — Naqiya)</span>
-                </button>
-                <button type="button" onclick="quickLogin('demo')" class="w-full py-2.5 px-4 rounded-xl border border-lilac-200 hover:bg-lilac-50 text-slate-600 font-semibold text-xs transition flex items-center justify-center gap-2 cursor-pointer">
-                    <i data-lucide="database" class="w-3.5 h-3.5 text-lilac-600"></i>
-                    <span>Masuk Mode Demo (Data Lengkap Siap Pakai)</span>
-                </button>
-            </div>
+            <p id="login-status" class="hidden"></p>
         </div>
     </div>
 
@@ -859,6 +849,24 @@
                                     </div>
 
                                     <button type="button" onclick="saveMessageTemplates()" class="w-full py-2.5 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white font-bold text-xs sm:text-sm shadow-xs cursor-pointer">Simpan Semua Template Pesan</button>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-2xl border border-lilac-200/70 p-5 shadow-2xs space-y-3">
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-slate-800">Backup & Restore Data</h3>
+                                    <p class="text-xs text-slate-500">Unduh cadangan data (file JSON) atau pulihkan dari file cadangan. Restore akan menimpa data yang sedang dipakai.</p>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                        <span>Unduh Backup</span>
+                                    </button>
+                                    <label class="py-2.5 px-3 rounded-xl bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                                        <i data-lucide="upload" class="w-4 h-4"></i>
+                                        <span>Restore dari File</span>
+                                        <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                                    </label>
                                 </div>
                             </div>
 
@@ -2080,7 +2088,8 @@ import {
   getFirestore,
   doc,
   setDoc,
-  getDoc
+  getDoc,
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -2099,22 +2108,70 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
+// Data dipakai bersama oleh semua akun yang diizinkan (lihat aturan Firestore)
+const SHARED_DATA_ID = "naqiya_shared";
+
 function getUserDocRef(uid) {
+  return doc(db, "users", SHARED_DATA_ID, "bookkeeping", "main_state");
+}
+
+// Lokasi lama (per akun), hanya dibaca sekali untuk memindahkan data ke data bersama
+function getLegacyDocRef(uid) {
   return doc(db, "users", uid, "bookkeeping", "main_state");
 }
 
+function setLoginStatus(msg, isError) {
+  const el = document.getElementById("login-status");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "mt-3 p-3 rounded-xl text-xs text-center font-semibold " +
+    (isError ? "bg-rose-50 border border-rose-200 text-rose-700" : "bg-lilac-50 border border-lilac-200 text-lilac-900");
+}
+
+function explainAuthError(err) {
+  const code = err?.code || "";
+  switch (code) {
+    case "auth/unauthorized-domain":
+      return "Domain " + location.hostname + " belum diizinkan. Tambahkan di Firebase Console → Authentication → Settings → Authorized domains.";
+    case "auth/operation-not-allowed":
+      return "Metode login Google belum diaktifkan. Aktifkan di Firebase Console → Authentication → Sign-in method → Google.";
+    case "auth/popup-closed-by-user":
+      return "Jendela login ditutup sebelum selesai. Silakan coba lagi.";
+    case "auth/cancelled-popup-request":
+      return "Permintaan login dibatalkan. Klik sekali lagi dan tunggu jendela Google muncul.";
+    case "auth/network-request-failed":
+      return "Koneksi internet bermasalah. Coba lagi.";
+    case "auth/web-storage-unsupported":
+    case "auth/operation-not-supported-in-this-environment":
+      return "Browser ini memblokir penyimpanan yang dibutuhkan login Google. Buka lewat Chrome biasa (bukan mode privat / browser di dalam aplikasi) dan izinkan cookie.";
+    default:
+      return "Login gagal (" + (code || err?.message || "tidak diketahui") + "). Kirim pesan ini ke admin untuk dicek.";
+  }
+}
+
 window.loginWithGmail = async function () {
+  setLoginStatus("Membuka jendela login Google… jika tidak muncul, izinkan popup untuk situs ini.", false);
+  const slowTimer = setTimeout(() => {
+    setLoginStatus("Masih menunggu Google… Jika tidak ada jendela login, izinkan popup untuk situs ini (ikon di bilah alamat) lalu klik lagi.", false);
+  }, 8000);
   try {
     await signInWithPopup(auth, provider);
+    setLoginStatus("Login berhasil, memuat data…", false);
   } catch (err) {
+    console.error("Login Gmail gagal:", err);
     if (err?.code === "auth/popup-blocked" || err?.code === "auth/operation-not-supported-in-this-environment") {
-      await signInWithRedirect(auth, provider);
-    } else {
-      console.error("Login Gmail gagal:", err);
-      if (typeof showToast === "function") {
-        showToast("Login Gmail gagal: " + (err?.message || "Coba lagi"), "error");
+      setLoginStatus("Popup diblokir browser, mengalihkan ke halaman login Google…", false);
+      try {
+        await signInWithRedirect(auth, provider);
+      } catch (err2) {
+        console.error("Redirect login gagal:", err2);
+        setLoginStatus(explainAuthError(err2), true);
       }
+    } else {
+      setLoginStatus(explainAuthError(err), true);
     }
+  } finally {
+    clearTimeout(slowTimer);
   }
 };
 
@@ -2129,49 +2186,129 @@ window.logoutGmail = async function () {
   }
 };
 
+const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+function isPayloadEmpty(p) {
+  if (!p) return true;
+  return ['inventory', 'customers', 'invoices', 'purchases', 'shipments', 'transactions', 'debts', 'preInvoices']
+    .every(k => !Array.isArray(p[k]) || p[k].length === 0);
+}
+
+async function readLegacyData(uid) {
+  try {
+    const ls = await getDoc(getLegacyDocRef(uid));
+    if (ls.exists() && ls.data()?.payloadJson) return JSON.parse(ls.data().payloadJson);
+  } catch (e) {
+    console.warn("Data lama per-akun tidak terbaca:", e);
+  }
+  return null;
+}
+
 window.cloudSync = {
   enabled: false,
+  ready: false, // true hanya setelah data cloud selesai dimuat, supaya data lama/contoh tidak menimpa cloud
   user: null,
+  unsub: null,
+  lastUpdatedAt: "",
   async pullFromCloud(uid) {
     try {
       const snap = await getDoc(getUserDocRef(uid));
-      if (snap.exists() && snap.data()?.payloadJson) {
-        const parsed = JSON.parse(snap.data().payloadJson);
-        if (typeof window.applyLoadedState === "function") {
-          window.applyLoadedState(parsed);
-          window.refreshAllUI();
+      const d = snap.exists() ? snap.data() : null;
+      let payload = d?.payloadJson ? JSON.parse(d.payloadJson) : null;
+      this.lastUpdatedAt = d?.updatedAt || "";
+
+      // Data bersama belum ada / masih kosong bawaan: coba pindahkan data lama milik akun ini (satu kali)
+      let migrated = false;
+      if (!payload || d?.initEmpty === true) {
+        const legacy = await readLegacyData(uid);
+        if (legacy && !isPayloadEmpty(legacy)) {
+          payload = legacy;
+          migrated = true;
+        }
+      }
+
+      this.ready = true;
+      if (payload) {
+        window.applyLoadedState(payload);
+        window.refreshAllUI();
+        if (migrated) {
+          window.saveData();
+          window.showToast("Data lama berhasil dipindahkan ke data bersama.", "success");
         }
       } else if (typeof window.initFreshEmptyData === "function") {
         window.initFreshEmptyData();
       }
+      this.startListener();
     } catch (e) {
       console.warn("Gagal ambil data cloud:", e);
+      if (typeof window.showToast === "function") {
+        window.showToast("Data cloud gagal dimuat. Perubahan belum disimpan ke cloud, coba muat ulang halaman.", "error");
+      }
     }
   },
   async pushToCloud(payloadObj) {
+    if (!this.ready) return;
     const activeUser = auth.currentUser || this.user;
     if (!activeUser) return;
     try {
+      const stamp = new Date().toISOString();
+      this.lastUpdatedAt = stamp;
       await setDoc(
         getUserDocRef(activeUser.uid),
         {
           email: activeUser.email || "",
+          clientId: CLIENT_ID,
+          initEmpty: window.__pushInitEmpty === true,
           payloadJson: JSON.stringify(payloadObj),
-          updatedAt: new Date().toISOString()
+          updatedAt: stamp
         },
         { merge: true }
       );
     } catch (e) {
       console.warn("Gagal simpan ke cloud:", e);
     }
+  },
+  startListener() {
+    if (this.unsub) return;
+    const activeUser = auth.currentUser || this.user;
+    if (!activeUser) return;
+    this.unsub = onSnapshot(
+      getUserDocRef(activeUser.uid),
+      (snap) => {
+        if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+        const d = snap.data();
+        if (!d?.payloadJson || d.clientId === CLIENT_ID) return;
+        if ((d.updatedAt || "") <= (this.lastUpdatedAt || "")) return;
+        try {
+          this.lastUpdatedAt = d.updatedAt || this.lastUpdatedAt;
+          window.applyRemoteState(JSON.parse(d.payloadJson));
+          window.showToast("Data diperbarui oleh " + (d.email || "pengguna lain") + ".", "info");
+        } catch (e) {
+          console.warn("Gagal menerapkan data terbaru:", e);
+        }
+      },
+      (err) => console.warn("Pemantauan data cloud gagal:", err)
+    );
+  },
+  stopListener() {
+    if (this.unsub) {
+      this.unsub();
+      this.unsub = null;
+    }
   }
 };
 
-getRedirectResult(auth).catch(() => {});
+getRedirectResult(auth)
+  .then((res) => { if (res?.user) setLoginStatus("Login berhasil, memuat data…", false); })
+  .catch((err) => {
+    console.error("Hasil login redirect gagal:", err);
+    setLoginStatus(explainAuthError(err), true);
+  });
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {
     window.cloudSync.enabled = true;
+    window.cloudSync.ready = false;
     window.cloudSync.user = user;
     if (typeof enterAppSession === "function") {
       enterAppSession({
@@ -2183,7 +2320,9 @@ onAuthStateChanged(auth, async (user) => {
     }
     await window.cloudSync.pullFromCloud(user.uid);
   } else {
+    window.cloudSync.stopListener();
     window.cloudSync.enabled = false;
+    window.cloudSync.ready = false;
     window.cloudSync.user = null;
   }
 });
@@ -2722,7 +2861,13 @@ onAuthStateChanged(auth, async (user) => {
 
             const hasData = loadData();
             if (!hasData) {
-                seedSampleData();
+                if (userObj.uid) {
+                    // login Gmail: tunggu data cloud, jangan buat data contoh
+                    resetStateToEmpty();
+                    refreshAllUI();
+                } else {
+                    seedSampleData();
+                }
             } else {
                 refreshAllUI();
             }
@@ -2736,16 +2881,6 @@ onAuthStateChanged(auth, async (user) => {
             const name = nameInput || email.split('@')[0] || 'Gina Rizqi Aulia';
             enterAppSession({ name, email });
             showToast(`Selamat datang, ${name}!`);
-        }
-
-        function quickLogin(mode) {
-            if (mode === 'demo') {
-                enterAppSession({ name: 'Admin Naqiya (Demo)', email: 'demo@naqiya.idn' });
-                showToast('Masuk Mode Demo Naqiya!');
-            } else {
-                enterAppSession({ name: 'Gina Rizqi Aulia', email: 'admin@naqiya.idn' });
-                showToast('Login cepat berhasil!');
-            }
         }
 
         function handleLogout() {
@@ -3008,7 +3143,7 @@ onAuthStateChanged(auth, async (user) => {
             document.getElementById('modal-reset-confirm').classList.remove('hidden');
         }
 
-        function executeResetAllData() {
+        function resetStateToEmpty() {
             window.state.accounts = [
                 { id: uid('acc'), name: 'BCA an. Gina Rizqi Aulia', number: '0083431684', balance: 0 },
                 { id: uid('acc'), name: 'Bank Jago Syariah an. Gina Rizqi Aulia', number: '507081675296', balance: 0 },
@@ -3025,6 +3160,28 @@ onAuthStateChanged(auth, async (user) => {
             window.state.invoices = [];
             window.state.shipments = [];
             window.state.transactions = [];
+        }
+
+        window.applyRemoteState = function (parsed) {
+            window.applyLoadedState(parsed);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parsed, seeded: true })); } catch (e) {}
+            refreshAllUI();
+        };
+
+        window.initFreshEmptyData = function () {
+            // akun baru di cloud: mulai kosong. Cadangkan data lokal lama (jika ada) sebelum ditimpa
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) localStorage.setItem(STORAGE_KEY + '_sebelum_cloud', raw);
+            } catch (e) {}
+            window.__pushInitEmpty = true;
+            resetStateToEmpty();
+            saveData();
+            window.__pushInitEmpty = false;
+        };
+
+        function executeResetAllData() {
+            resetStateToEmpty();
             saveData();
             closeModal('modal-reset-confirm');
             showToast('Data dikosongkan! Akun rekening & saldo Wahana/Lincah siap digunakan.', 'info');
@@ -7086,6 +7243,10 @@ ${closeBadge}
         function importBackupJSON(e) {
             const file = e.target.files?.[0];
             if (!file) return;
+            if (!window.confirm('Restore akan MENIMPA data yang sedang dipakai (termasuk data bersama di cloud untuk semua pengguna). Lanjutkan?')) {
+                e.target.value = '';
+                return;
+            }
             const reader = new FileReader();
             reader.onload = function (ev) {
                 try {
@@ -7360,7 +7521,12 @@ ${closeBadge}
             try {
                 const savedSession = localStorage.getItem(SESSION_KEY);
                 if (savedSession) {
-                    enterAppSession(JSON.parse(savedSession));
+                    const sess = JSON.parse(savedSession);
+                    if (sess && /^demo@/.test(sess.email || '')) {
+                        localStorage.removeItem(SESSION_KEY); // sesi mode demo lama dibuang
+                    } else {
+                        enterAppSession(sess);
+                    }
                 }
             } catch (e) {}
             safeIcons();
