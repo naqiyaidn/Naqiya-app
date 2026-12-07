@@ -2100,7 +2100,7 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
 function getUserDocRef(uid) {
-  return doc(db, "users", uid, "bookkeeping", "main_state");
+  return doc(db, "users",naqiya_shared, "bookkeeping", "main_state");
 }
 
 window.loginWithGmail = async function () {
