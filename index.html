@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+    <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -854,6 +854,36 @@
 
                             <div class="bg-white rounded-2xl border border-lilac-200/70 p-5 shadow-2xs space-y-3">
                                 <div>
+                                    <h3 class="text-sm font-extrabold text-slate-800">Katalog Online</h3>
+                                    <p class="text-xs text-slate-500">Katalog untuk pelanggan, dibuat dari menu Inventory. Harga reseller hanya terbuka dengan PIN. Perubahan baru tampil setelah kamu menekan Publikasikan.</p>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp Pesanan</label>
+                                        <input type="text" id="prof-catalog-wa" onchange="saveCatalogSettings()" placeholder="08123456789" class="w-full px-3.5 py-2 rounded-xl border border-lilac-200 text-sm outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Kalimat Sambutan Katalog</label>
+                                        <input type="text" id="prof-catalog-hero" onchange="saveCatalogSettings()" placeholder="Pilih buku favoritmu, lalu kirim order ke WhatsApp" class="w-full px-3.5 py-2 rounded-xl border border-lilac-200 text-sm outline-none">
+                                    </div>
+                                </div>
+                                <div class="space-y-2">
+                                    <p class="text-xs font-bold text-slate-700">PIN Harga Reseller</p>
+                                    <div class="grid grid-cols-12 gap-2">
+                                        <input type="text" id="cat-pin-input" maxlength="20" autocapitalize="characters" placeholder="PIN 6-20 huruf/angka" class="col-span-5 px-3 py-2 rounded-xl border border-lilac-200 text-xs font-bold uppercase outline-none">
+                                        <input type="text" id="cat-pin-label" placeholder="Label (mis. Reseller A)" class="col-span-4 px-3 py-2 rounded-xl border border-lilac-200 text-xs outline-none">
+                                        <button type="button" onclick="addCatalogPin()" class="col-span-3 px-2 py-2 rounded-xl bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer">+ Tambah</button>
+                                    </div>
+                                    <button type="button" onclick="generateCatalogPin()" class="text-[11px] font-bold text-lilac-700 hover:underline cursor-pointer">Buat PIN acak</button>
+                                    <div id="cat-pin-list" class="flex flex-col gap-1.5"></div>
+                                    <p class="text-[10px] text-slate-400">Bagikan PIN hanya ke reseller. Menghapus PIN langsung mencabut aksesnya.</p>
+                                </div>
+                                <button type="button" id="btn-publish-catalog" onclick="publishCatalog()" class="w-full py-2.5 rounded-xl bg-lilac-600 hover:bg-lilac-700 text-white text-xs font-bold shadow-xs cursor-pointer">Publikasikan Katalog</button>
+                                <p id="catalog-publish-status" class="text-[11px] text-slate-500"></p>
+                            </div>
+
+                            <div class="bg-white rounded-2xl border border-lilac-200/70 p-5 shadow-2xs space-y-3">
+                                <div>
                                     <h3 class="text-sm font-extrabold text-slate-800">Backup & Restore Data</h3>
                                     <p class="text-xs text-slate-500">Unduh cadangan data (file JSON) atau pulihkan dari file cadangan. Restore akan menimpa data yang sedang dipakai.</p>
                                 </div>
@@ -1028,6 +1058,54 @@
         		   <input type="datetime-local" id="prod-close-po" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs font-bold outline-none">
     			</div>
 			</div>
+
+                    <!-- Tampilan di Katalog Online -->
+                    <div class="p-3.5 rounded-2xl bg-lilac-50/70 border border-lilac-200 space-y-2.5">
+                        <div>
+                            <p class="text-xs font-extrabold text-lilac-950">Tampilan di Katalog Online</p>
+                            <p class="text-[10px] text-lilac-800">Opsional. Baru tampil setelah menekan Publikasikan Katalog di menu Profil.</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div id="prod-img-preview" class="w-16 h-16 rounded-xl border border-lilac-200 bg-white flex items-center justify-center text-[9px] text-slate-400 text-center overflow-hidden shrink-0">Tanpa foto</div>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="px-3 py-1.5 rounded-xl bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer text-center">
+                                    <span>Pilih Foto</span>
+                                    <input type="file" accept="image/*" onchange="handleProductImagePick(event)" class="hidden">
+                                </label>
+                                <button type="button" onclick="clearProductImage()" class="px-3 py-1 rounded-xl bg-white border border-rose-200 text-rose-600 text-[11px] font-bold cursor-pointer">Hapus Foto</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Kategori Katalog</label>
+                                <input type="text" id="prod-cat-catalog" list="catalog-category-list" placeholder="Buku Cerita Anak" class="w-full px-3 py-2 rounded-xl border border-lilac-200 bg-white text-sm outline-none">
+                                <datalist id="catalog-category-list"></datalist>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Estimasi Ready (teks)</label>
+                                <input type="text" id="prod-eta-text" placeholder="Ready Februari 2027" class="w-full px-3 py-2 rounded-xl border border-lilac-200 bg-white text-sm outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Deskripsi Singkat</label>
+                            <textarea id="prod-description" rows="2" placeholder="Contoh: Boardbook tebal, cocok untuk usia 1-4 tahun" class="w-full px-3 py-2 rounded-xl border border-lilac-200 bg-white text-sm outline-none"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Harga Promo (opsional)</label>
+                                <input type="number" id="prod-promo-price" min="0" placeholder="Lebih kecil dari harga normal" class="w-full px-3 py-2 rounded-xl border border-lilac-200 bg-white text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Label Promo</label>
+                                <input type="text" id="prod-promo-label" list="promo-label-list" placeholder="Otomatis" class="w-full px-3 py-2 rounded-xl border border-lilac-200 bg-white text-sm outline-none">
+                                <datalist id="promo-label-list"><option value="Harga PO"></option><option value="Harga Promo"></option><option value="Flash Sale"></option></datalist>
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="prod-show-catalog" checked class="w-4 h-4 accent-lilac-600 rounded">
+                            <span>Tampilkan di katalog online</span>
+                        </label>
+                    </div>
 
                     <!-- Aturan Diskon Reseller Berjenjang KHUSUS JUDUL INI -->
                     <div class="p-3.5 rounded-2xl bg-lilac-100/70 border border-lilac-200 space-y-2.5">
@@ -2089,7 +2167,8 @@ import {
   doc,
   setDoc,
   getDoc,
-  onSnapshot
+  onSnapshot,
+  deleteDoc
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -2295,6 +2374,37 @@ window.cloudSync = {
       this.unsub();
       this.unsub = null;
     }
+  }
+};
+
+const CATALOG_ID = "naqiya";
+
+// Katalog publik: dokumen katalog, foto produk, dan PIN reseller (aturan aksesnya ada di Firestore Rules)
+window.cloudCatalog = {
+  async publish({ store, products, pins, stalePins }) {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Belum login Gmail");
+    const now = new Date().toISOString();
+    await setDoc(doc(db, "catalog", CATALOG_ID), { store, products, updatedAt: now, by: user.email || "" });
+    for (const p of pins) {
+      await setDoc(doc(db, "catalog_pins", p.pin), { label: p.label, tiers: p.tiers, updatedAt: now });
+    }
+    for (const old of stalePins) {
+      try { await deleteDoc(doc(db, "catalog_pins", old)); } catch (e) {}
+    }
+  },
+  async removePin(pin) {
+    await deleteDoc(doc(db, "catalog_pins", pin));
+  },
+  async saveImage(id, dataUrl) {
+    await setDoc(doc(db, "catalog_images", CATALOG_ID + "_" + id), { d: dataUrl, v: Date.now() });
+  },
+  async removeImage(id) {
+    await deleteDoc(doc(db, "catalog_images", CATALOG_ID + "_" + id));
+  },
+  async getImage(id) {
+    const s = await getDoc(doc(db, "catalog_images", CATALOG_ID + "_" + id));
+    return s.exists() ? s.data().d : null;
   }
 };
 
@@ -3029,6 +3139,7 @@ onAuthStateChanged(auth, async (user) => {
             const u = window.state.user || {};
             applyUserAvatar();
             applyStoreLogoToUI();
+            renderCatalogSettings();
             document.getElementById('prof-email-subtitle').textContent = `${u.name || 'Admin'} • ${u.email || 'admin@naqiya.idn'}`;
 
             document.getElementById('prof-store-name').value = p.storeName || 'Naqiya';
@@ -3049,6 +3160,167 @@ onAuthStateChanged(auth, async (user) => {
                     <button type="button" onclick="removeCourierFromList(${idx})" class="w-4 h-4 rounded-full bg-white hover:bg-rose-500 text-slate-500 hover:text-white flex items-center justify-center text-[11px] leading-none transition cursor-pointer" title="Hapus ekspedisi ini">&times;</button>
                 </span>
             `).join('');
+        }
+
+// ==================== KATALOG ONLINE: PENGATURAN & PUBLIKASI ====================
+        function renderCatalogSettings() {
+            const p = window.state.profile || {};
+            const wa = document.getElementById('prof-catalog-wa');
+            if (!wa) return;
+            wa.value = p.catalogWa || '';
+            document.getElementById('prof-catalog-hero').value = p.catalogHeroNote || '';
+            const pins = p.catalogPins || [];
+            document.getElementById('cat-pin-list').innerHTML = pins.length === 0
+                ? '<p class="text-[11px] text-slate-400">Belum ada PIN reseller.</p>'
+                : pins.map(x => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-lilac-50 border border-lilac-200">
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-lilac-900 tracking-wider">${x.pin}</p>
+                            <p class="text-[10px] text-slate-500 truncate">${x.label || 'Reseller'}${(p.catalogPublishedPins || []).includes(x.pin) ? ' • aktif' : ' • belum dipublikasikan'}</p>
+                        </div>
+                        <button type="button" onclick="removeCatalogPin('${x.pin}')" class="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 text-[11px] font-bold cursor-pointer">Hapus</button>
+                    </div>`).join('');
+            document.getElementById('catalog-publish-status').textContent = p.catalogPublishedAt
+                ? 'Terakhir dipublikasikan: ' + new Date(p.catalogPublishedAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+                : 'Belum pernah dipublikasikan.';
+        }
+
+        function saveCatalogSettings() {
+            window.state.profile.catalogWa = document.getElementById('prof-catalog-wa').value.trim();
+            window.state.profile.catalogHeroNote = document.getElementById('prof-catalog-hero').value.trim();
+            saveData();
+            showToast('Pengaturan katalog disimpan. Tekan Publikasikan agar tampil.', 'info');
+        }
+
+        function generateCatalogPin() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let out = '';
+            const buf = new Uint32Array(8);
+            (window.crypto || window.msCrypto).getRandomValues(buf);
+            buf.forEach(n => { out += chars[n % chars.length]; });
+            document.getElementById('cat-pin-input').value = out;
+        }
+
+        function addCatalogPin() {
+            const pin = document.getElementById('cat-pin-input').value.trim().toUpperCase();
+            const label = document.getElementById('cat-pin-label').value.trim() || 'Reseller';
+            if (!/^[A-Z0-9]{6,20}$/.test(pin)) {
+                showToast('PIN harus 6-20 karakter, hanya huruf dan angka.', 'error');
+                return;
+            }
+            const pins = window.state.profile.catalogPins = window.state.profile.catalogPins || [];
+            if (pins.some(x => x.pin === pin)) {
+                showToast('PIN itu sudah ada.', 'error');
+                return;
+            }
+            pins.push({ pin, label });
+            document.getElementById('cat-pin-input').value = '';
+            document.getElementById('cat-pin-label').value = '';
+            saveData();
+            showToast('PIN ditambahkan. Tekan Publikasikan agar PIN aktif.', 'info');
+        }
+
+        function removeCatalogPin(pin) {
+            const p = window.state.profile;
+            p.catalogPins = (p.catalogPins || []).filter(x => x.pin !== pin);
+            if ((p.catalogPublishedPins || []).includes(pin)) {
+                p.catalogPublishedPins = p.catalogPublishedPins.filter(x => x !== pin);
+                if (window.cloudCatalog) window.cloudCatalog.removePin(pin).catch(err => console.warn('Hapus PIN di cloud gagal:', err));
+            }
+            saveData();
+            showToast('PIN dihapus.', 'info');
+        }
+
+        function buildCatalogProducts() {
+            const out = [];
+            const now = Date.now();
+            (window.state.inventory || []).forEach(p => {
+                if (p.showInCatalog === false) return;
+                const free = Math.max(0, (Number(p.stock) || 0) - getBookedPoQty(p.id));
+                const info = getClosePoInfo(p);
+                const poOpen = !!(info && !info.closed);
+                let status = null;
+                if (free > 0) status = 'READY';
+                else if (poOpen) status = 'OPEN_PO';
+                else if (info && info.closed && (now - new Date(p.closePo).getTime()) <= 14 * 86400000) status = 'CLOSE_PO';
+                if (!status) return;
+
+                const price = Number(p.regularPrice) || 0;
+                const promo = Number(p.promoPrice) || 0;
+                let eta = (p.etaText || '').trim();
+                if (!eta && poOpen) {
+                    const d = new Date(p.closePo);
+                    eta = 'PO ditutup ' + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                }
+                if (!eta && status === 'CLOSE_PO') eta = 'PO sudah ditutup';
+                out.push({
+                    id: p.id,
+                    title: p.name,
+                    category: (p.catalogCategory || '').trim() || p.category || 'Koleksi',
+                    status,
+                    customerPrice: price,
+                    promoPrice: (promo > 0 && promo < price) ? promo : 0,
+                    promoLabel: (p.promoLabel || '').trim() || 'AUTO',
+                    weight: Number(p.weightGram) || 0,
+                    free,
+                    description: (p.description || '').trim(),
+                    eta,
+                    hasImg: !!p.hasImage,
+                    imgV: Number(p.imgV) || 0
+                });
+            });
+            return out;
+        }
+
+        async function publishCatalog() {
+            const prof = window.state.profile;
+            const btn = document.getElementById('btn-publish-catalog');
+            if (!(window.cloudSync && window.cloudSync.enabled && window.cloudSync.ready)) {
+                showToast('Login dengan Gmail dan tunggu data termuat dulu sebelum publikasi.', 'error');
+                return;
+            }
+            if (!prof.catalogWa) {
+                showToast('Isi nomor WhatsApp pesanan dulu.', 'error');
+                return;
+            }
+            const products = buildCatalogProducts();
+            if (products.length === 0) {
+                showToast('Belum ada produk yang bisa tampil. Produk harus punya stok ready atau Jadwal Close PO yang masih dibuka.', 'error');
+                return;
+            }
+            const tiers = {};
+            products.forEach(cp => {
+                const src = window.state.inventory.find(x => x.id === cp.id);
+                tiers[cp.id] = getProductResellerTiers(src).map(t => ({ minQty: t.minQty, discType: t.discType, discValue: t.discValue }));
+            });
+            const pins = (prof.catalogPins || []).map(x => ({ pin: x.pin, label: x.label || 'Reseller', tiers }));
+            const stalePins = (prof.catalogPublishedPins || []).filter(x => !pins.some(p => p.pin === x));
+            const store = {
+                brandName: prof.storeName || 'Naqiya',
+                handle: prof.storeHandle || '',
+                tagline: prof.storeTagline || '',
+                whatsappNumber: normalizePhoneToWA(prof.catalogWa),
+                heroNote: prof.catalogHeroNote || '',
+                categories: [...new Set(products.map(p => p.category).filter(Boolean))]
+            };
+            btn.disabled = true;
+            btn.textContent = 'Memublikasikan…';
+            try {
+                await window.cloudCatalog.publish({ store, products, pins, stalePins });
+                prof.catalogPublishedPins = pins.map(p => p.pin);
+                prof.catalogPublishedAt = new Date().toISOString();
+                saveData();
+                showToast(`Katalog dipublikasikan: ${products.length} produk, ${pins.length} PIN reseller aktif.`);
+            } catch (err) {
+                console.error('Publikasi katalog gagal:', err);
+                const denied = err && (err.code === 'permission-denied' || /permission/i.test(err.message || ''));
+                showToast(denied
+                    ? 'Ditolak Firestore: pasang aturan katalog dan pastikan email kamu ada di daftar yang diizinkan.'
+                    : 'Publikasi gagal: ' + (err.message || 'coba lagi'), 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Publikasikan Katalog';
+            }
         }
 
         function saveProfileStoreInfo(e) {
@@ -3596,6 +3868,97 @@ onAuthStateChanged(auth, async (user) => {
             document.getElementById('prod-total-hpp-preview').textContent = formatRp(base + ship);
         }
 
+// ==================== KATALOG ONLINE: FIELD PRODUK & FOTO ====================
+        window.__prodImgDraft = null; // null = tidak berubah | 'REMOVE' | { dataUrl }
+
+        function renderProductImagePreview(src) {
+            const box = document.getElementById('prod-img-preview');
+            if (!box) return;
+            box.innerHTML = src ? `<img src="${src}" alt="" class="w-full h-full object-cover">` : 'Tanpa foto';
+        }
+
+        function refreshCatalogCategoryList() {
+            const dl = document.getElementById('catalog-category-list');
+            if (!dl) return;
+            const cats = [...new Set((window.state.inventory || []).map(p => (p.catalogCategory || '').trim()).filter(Boolean))];
+            dl.innerHTML = cats.map(c => `<option value="${c}"></option>`).join('');
+        }
+
+        function loadProductCatalogFields(p) {
+            window.__prodImgDraft = null;
+            document.getElementById('prod-cat-catalog').value = p ? (p.catalogCategory || '') : '';
+            document.getElementById('prod-eta-text').value = p ? (p.etaText || '') : '';
+            document.getElementById('prod-description').value = p ? (p.description || '') : '';
+            document.getElementById('prod-promo-price').value = (p && Number(p.promoPrice) > 0) ? p.promoPrice : '';
+            document.getElementById('prod-promo-label').value = p ? (p.promoLabel || '') : '';
+            document.getElementById('prod-show-catalog').checked = p ? p.showInCatalog !== false : true;
+            renderProductImagePreview(null);
+            refreshCatalogCategoryList();
+            if (p && p.hasImage && window.cloudCatalog) {
+                const wantId = p.id;
+                window.cloudCatalog.getImage(p.id).then(d => {
+                    if (d && document.getElementById('prod-id').value === wantId && !window.__prodImgDraft) renderProductImagePreview(d);
+                }).catch(() => {});
+            }
+        }
+
+        function handleProductImagePick(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const MAX = 480;
+                    const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(img.width * scale));
+                    c.height = Math.max(1, Math.round(img.height * scale));
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, c.width, c.height);
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    const dataUrl = c.toDataURL('image/jpeg', 0.74);
+                    if (dataUrl.length > 450000) { showToast('Foto terlalu besar, coba foto lain.', 'error'); return; }
+                    window.__prodImgDraft = { dataUrl };
+                    renderProductImagePreview(dataUrl);
+                };
+                img.onerror = () => showToast('File bukan gambar yang valid.', 'error');
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function clearProductImage() {
+            window.__prodImgDraft = 'REMOVE';
+            renderProductImagePreview(null);
+        }
+
+        async function applyProductImageChange(productId) {
+            const draft = window.__prodImgDraft;
+            window.__prodImgDraft = null;
+            if (!draft) return;
+            const idx = window.state.inventory.findIndex(p => p.id === productId);
+            if (idx === -1) return;
+            try {
+                if (draft === 'REMOVE') {
+                    if (window.state.inventory[idx].hasImage) await window.cloudCatalog.removeImage(productId);
+                    window.state.inventory[idx].hasImage = false;
+                    window.state.inventory[idx].imgV = 0;
+                } else {
+                    await window.cloudCatalog.saveImage(productId, draft.dataUrl);
+                    window.state.inventory[idx].hasImage = true;
+                    window.state.inventory[idx].imgV = Date.now();
+                }
+                saveData();
+                showToast('Foto produk tersimpan. Tekan Publikasikan Katalog agar tampil di katalog.');
+            } catch (err) {
+                console.error('Foto produk gagal diproses:', err);
+                showToast('Foto belum tersimpan: pastikan login Gmail aktif dan aturan Firestore katalog sudah dipasang.', 'error');
+            }
+        }
+
         function openProductModal(prodId = null) {
             document.getElementById('prod-id').value = prodId || '';
             const tierContainer = document.getElementById('prod-tiers-container');
@@ -3614,6 +3977,7 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('prod-regular-price').value = Number(p.regularPrice) || 0;
                 document.getElementById('prod-stock').value = Number(p.stock) || 0;
 		document.getElementById('prod-close-po').value = p.closePo || '';
+                loadProductCatalogFields(p);
 
                 const tiers = getProductResellerTiers(p);
                 tiers.forEach(t => addProductTierRow(t.minQty, t.discType, t.discValue));
@@ -3628,6 +3992,7 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('prod-regular-price').value = '';
                 document.getElementById('prod-stock').value = 0;
 		document.getElementById('prod-close-po').value = '';
+                loadProductCatalogFields(null);
 
                 addProductTierRow(1, 'PERCENT', 15);
                 addProductTierRow(3, 'PERCENT', 20);
@@ -3664,21 +4029,32 @@ onAuthStateChanged(auth, async (user) => {
                 resellerTiers,
                 stock: Number(document.getElementById('prod-stock').value) || 0,
 		closePo: document.getElementById('prod-close-po').value || '',
+                catalogCategory: document.getElementById('prod-cat-catalog').value.trim(),
+                etaText: document.getElementById('prod-eta-text').value.trim(),
+                description: document.getElementById('prod-description').value.trim(),
+                promoPrice: Math.max(0, Number(document.getElementById('prod-promo-price').value) || 0),
+                promoLabel: document.getElementById('prod-promo-label').value.trim(),
+                showInCatalog: document.getElementById('prod-show-catalog').checked
             };
+            let savedId = id;
 
             if (id) {
                 const idx = window.state.inventory.findIndex(x => x.id === id);
                 if (idx !== -1) window.state.inventory[idx] = { ...window.state.inventory[idx], ...payload };
                 showToast('Produk & jenjang diskon reseller diperbarui!');
             } else {
-                window.state.inventory.push({ id: uid('prod'), ...payload });
+                savedId = uid('prod');
+                window.state.inventory.push({ id: savedId, ...payload });
                 showToast('Produk baru berhasil disimpan!');
             }
             saveData();
+            applyProductImageChange(savedId);
             closeModal('modal-product');
         }
 
         function deleteProduct(id) {
+            const gone = window.state.inventory.find(x => x.id === id);
+            if (gone && gone.hasImage && window.cloudCatalog) window.cloudCatalog.removeImage(id).catch(() => {});
             window.state.inventory = window.state.inventory.filter(x => x.id !== id);
             saveData();
             showToast('Produk dihapus.', 'info');
