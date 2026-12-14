@@ -1,4 +1,4 @@
-    <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -1044,9 +1044,13 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-    			<div>
-       			   <label class="block text-xs font-bold text-slate-800 mb-1">Harga Jual Normal</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-amber-800 mb-1">Harga PO</label>
+                            <input type="number" id="prod-po-price" min="0" placeholder="Harga saat PO (opsional)" class="w-full px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-sm font-bold outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Harga Normal / Ready</label>
         		   <input type="number" id="prod-regular-price" required min="0" placeholder="60000" oninput="recalcProductPreview()" class="w-full px-3.5 py-2 rounded-xl border border-lilac-300 bg-white text-sm font-bold outline-none">
     			</div>
     			<div>
@@ -1092,7 +1096,7 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2.5">
                             <div>
-                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Harga Promo (opsional)</label>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Harga Promo / Sale (opsional)</label>
                                 <input type="number" id="prod-promo-price" min="0" placeholder="Lebih kecil dari harga normal" class="w-full px-3 py-2 rounded-xl border border-lilac-200 bg-white text-sm outline-none">
                             </div>
                             <div>
@@ -3245,8 +3249,19 @@ onAuthStateChanged(auth, async (user) => {
                 else if (info && info.closed && (now - new Date(p.closePo).getTime()) <= 14 * 86400000) status = 'CLOSE_PO';
                 if (!status) return;
 
-                const price = Number(p.regularPrice) || 0;
-                const promo = Number(p.promoPrice) || 0;
+                const normal = Number(p.regularPrice) || 0;
+                const po = Number(p.poPrice) || 0;
+                const manualPromo = Number(p.promoPrice) || 0;
+                let price = normal, promoPrice = 0, promoLabel = (p.promoLabel || '').trim() || 'AUTO', tierBase = normal;
+                if (status !== 'READY' && po > 0) {
+                    // masa PO: tampilkan Harga PO (dicoret dari Harga Normal kalau lebih murah)
+                    tierBase = po;
+                    if (normal > po) { price = normal; promoPrice = po; promoLabel = 'Harga PO'; }
+                    else { price = po; }
+                } else {
+                    if (price <= 0 && po > 0) { price = po; tierBase = po; }
+                    if (manualPromo > 0 && manualPromo < price) promoPrice = manualPromo;
+                }
                 let eta = (p.etaText || '').trim();
                 if (!eta && poOpen) {
                     const d = new Date(p.closePo);
@@ -3259,8 +3274,9 @@ onAuthStateChanged(auth, async (user) => {
                     category: (p.catalogCategory || '').trim() || p.category || 'Koleksi',
                     status,
                     customerPrice: price,
-                    promoPrice: (promo > 0 && promo < price) ? promo : 0,
-                    promoLabel: (p.promoLabel || '').trim() || 'AUTO',
+                    tierBase,
+                    promoPrice,
+                    promoLabel,
                     weight: Number(p.weightGram) || 0,
                     free,
                     description: (p.description || '').trim(),
@@ -3975,6 +3991,7 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('prod-base-cost').value = Number(p.baseCost) || 0;
                 document.getElementById('prod-shipping-cost').value = Number(p.shippingCost) || 0;
                 document.getElementById('prod-regular-price').value = Number(p.regularPrice) || 0;
+                document.getElementById('prod-po-price').value = Number(p.poPrice) > 0 ? p.poPrice : '';
                 document.getElementById('prod-stock').value = Number(p.stock) || 0;
 		document.getElementById('prod-close-po').value = p.closePo || '';
                 loadProductCatalogFields(p);
@@ -3990,6 +4007,7 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('prod-base-cost').value = 0;
                 document.getElementById('prod-shipping-cost').value = 0;
                 document.getElementById('prod-regular-price').value = '';
+                document.getElementById('prod-po-price').value = '';
                 document.getElementById('prod-stock').value = 0;
 		document.getElementById('prod-close-po').value = '';
                 loadProductCatalogFields(null);
@@ -4026,6 +4044,7 @@ onAuthStateChanged(auth, async (user) => {
                 shippingCost,
                 costPrice: baseCost + shippingCost,
                 regularPrice: Number(document.getElementById('prod-regular-price').value) || 0,
+                poPrice: Math.max(0, Number(document.getElementById('prod-po-price').value) || 0),
                 resellerTiers,
                 stock: Number(document.getElementById('prod-stock').value) || 0,
 		closePo: document.getElementById('prod-close-po').value || '',
@@ -4131,7 +4150,10 @@ ${closeBadge}
                             <p class="font-extrabold text-slate-800">Total HPP: ${formatRp(totalHPP)}</p>
                             <p class="text-[11px] text-slate-500 mt-0.5">Buku: ${formatRp(base)} + Ongkir: ${formatRp(ship)}</p>
                         </td>
-                        <td class="py-3.5 px-4 text-xs font-extrabold text-slate-800">${formatRp(reg)}</td>
+                        <td class="py-3.5 px-4 text-xs">
+                            <p class="font-extrabold text-slate-800">Normal: ${formatRp(reg)}</p>
+                            <p class="font-bold ${Number(p.poPrice) > 0 ? 'text-amber-700' : 'text-slate-300'}">PO: ${Number(p.poPrice) > 0 ? formatRp(p.poPrice) : '-'}</p>
+                        </td>
                         <td class="py-3.5 px-4 max-w-[260px]">${tierChips}</td>
                         <td class="py-3.5 px-4 text-xs space-y-1">
    		            <span class="inline-block px-2.5 py-0.5 rounded-full font-bold ${lowStock ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
@@ -5511,7 +5533,13 @@ ${closeBadge}
     row.innerHTML = `
         <div class="col-span-12 sm:col-span-4">
             <select onchange="onInvoiceRowProductOrQtyChange(this)" class="inv-row-prod w-full px-2.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs font-bold outline-none">${prodOpts}</select>
-            <p class="inv-row-tier-hint text-[10px] text-lilac-700 font-semibold mt-0.5 truncate"></p>
+            <div class="flex items-center gap-1.5 mt-0.5">
+                <select onchange="onInvoiceRowProductOrQtyChange(this)" class="inv-row-ptype px-1.5 py-0.5 rounded-md border border-lilac-200 bg-lilac-50 text-[10px] font-bold text-lilac-800 outline-none shrink-0">
+                    <option value="NORMAL">Harga Normal</option>
+                    <option value="PO">Harga PO</option>
+                </select>
+                <p class="inv-row-tier-hint text-[10px] text-lilac-700 font-semibold truncate"></p>
+            </div>
         </div>
         <div class="col-span-3 sm:col-span-1">
             <input type="number" min="1" value="1" oninput="onInvoiceRowProductOrQtyChange(this)" class="inv-row-qty w-full px-1.5 py-1.5 rounded-lg border border-lilac-200 bg-white text-xs text-center font-bold outline-none" title="Qty">
@@ -5540,6 +5568,10 @@ ${closeBadge}
         if (presetItem.productId && window.state.inventory.some(p => p.id === presetItem.productId)) {
             prodSelect.value = presetItem.productId;
         }
+        const _pp = window.state.inventory.find(p => p.id === prodSelect.value);
+        let _pt = presetItem.priceType;
+        if (!_pt && _pp && presetItem.regularPrice !== undefined) _pt = (Number(_pp.poPrice) > 0 && Number(presetItem.regularPrice) === Number(_pp.poPrice)) ? 'PO' : 'NORMAL';
+        if (_pt) { row.querySelector('.inv-row-ptype').value = _pt; row.dataset.ptypeProd = prodSelect.value; }
         row.querySelector('.inv-row-qty').value = Math.max(1, Number(presetItem.qty) || 1);
         applyProductAndQtyTierToInvoiceRow(row);
         if (presetItem.regularPrice !== undefined) {
@@ -5565,6 +5597,13 @@ ${closeBadge}
             recalcInvoiceTotals();
         }
 
+        function defaultPriceTypeForProduct(prod) {
+            const po = Number(prod.poPrice) || 0;
+            const reg = Number(prod.regularPrice) || 0;
+            if (po > 0 && reg > 0) return getClosePoInfo(prod) ? 'PO' : 'NORMAL';
+            return po > 0 ? 'PO' : 'NORMAL';
+        }
+
         function applyProductAndQtyTierToInvoiceRow(row) {
             const prodId = row.querySelector('.inv-row-prod').value;
             const prod = window.state.inventory.find(p => p.id === prodId);
@@ -5574,7 +5613,17 @@ ${closeBadge}
             const cust = getSelectedInvoiceCustomer();
             const isReseller = isCustomerEligibleForResellerPrice(cust);
 
-            row.querySelector('.inv-row-reg').value = Number(prod.regularPrice) || 0;
+            // Jenis harga: Harga PO atau Harga Normal/Ready (default mengikuti produk, bisa diganti per baris)
+            const ptypeSel = row.querySelector('.inv-row-ptype');
+            if (row.dataset.ptypeProd !== prodId) {
+                ptypeSel.value = defaultPriceTypeForProduct(prod);
+                row.dataset.ptypeProd = prodId;
+            }
+            const poP = Number(prod.poPrice) || 0;
+            const regP = Number(prod.regularPrice) || 0;
+            if (ptypeSel.value === 'PO' && poP <= 0) ptypeSel.value = 'NORMAL';
+            if (ptypeSel.value === 'NORMAL' && regP <= 0 && poP > 0) ptypeSel.value = 'PO';
+            row.querySelector('.inv-row-reg').value = ptypeSel.value === 'PO' ? poP : regP;
 
             if (isReseller) {
                 const matchedTier = getMatchingTierForProductQty(prod, qty);
@@ -5686,6 +5735,7 @@ ${closeBadge}
                 name: prod.name,
                 qty,
                 regularPrice,
+                priceType: row.querySelector('.inv-row-ptype').value,
                 discountMode,
                 discountValue,
                 price: netPrice,
@@ -5939,7 +5989,7 @@ ${closeBadge}
                         productId: prod.id,
                         name: prod.name,
                         qty,
-                        price: Number(prod.regularPrice) || 0
+                        price: Number(prod.poPrice) > 0 ? Number(prod.poPrice) : (Number(prod.regularPrice) || 0)
                     });
                 }
             });
@@ -6055,7 +6105,7 @@ ${closeBadge}
             container.innerHTML = '';
             const shortStock = [];
             merged.forEach((qty, productId) => {
-                addInvoiceItemRow({ productId, qty });
+                addInvoiceItemRow({ productId, qty, priceType: (Number((window.state.inventory.find(p => p.id === productId) || {}).poPrice) > 0) ? 'PO' : 'NORMAL' });
                 const prod = window.state.inventory.find(p => p.id === productId);
                 if (prod && (Number(prod.stock) || 0) < qty) shortStock.push(`${prod.name} (stok ${prod.stock}, butuh ${qty})`);
             });
