@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+ 
+            <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -1108,6 +1109,7 @@
                         <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                             <input type="checkbox" id="prod-show-catalog" checked class="w-4 h-4 accent-lilac-600 rounded">
                             <span>Tampilkan di katalog online</span>
+                            <small class="block text-[10px] font-normal text-slate-400">Produk baru tampil jika ada stok ready atau Jadwal Close PO yang masih dibuka.</small>
                         </label>
                     </div>
 
@@ -1181,6 +1183,28 @@
                             </div>
                         </div>
                         <div id="po-order-items-container" class="space-y-2.5"></div>
+                    </div>
+
+                    <div id="po-nota-correction" class="hidden p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
+                        <div>
+                            <p class="font-extrabold text-amber-900">Koreksi Nota Supplier (setelah barang ready)</p>
+                            <p class="text-[11px] text-amber-800">Ubah total kalau nota ternyata berbeda. Sisa tagihan dihitung ulang dari pembayaran yang sudah tercatat.</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Total Modal Buku (Rp)</label>
+                                <input type="number" id="po-fix-items" min="0" oninput="recalcPoNotaCorrection()" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-bold outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Total Ongkir Supplier (Rp)</label>
+                                <input type="number" id="po-fix-shipping" min="0" oninput="recalcPoNotaCorrection()" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-bold outline-none">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[11px] text-slate-700">
+                            <span>Total nota: <strong id="po-fix-total">Rp 0</strong></span>
+                            <span>Sudah dibayar: <strong id="po-fix-paid" class="text-emerald-700">Rp 0</strong></span>
+                            <span>Sisa: <strong id="po-fix-remaining" class="text-rose-600">Rp 0</strong></span>
+                        </div>
                     </div>
 
                     <div class="p-3.5 rounded-2xl bg-lilac-100/60 border border-lilac-200 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -3237,17 +3261,31 @@ onAuthStateChanged(auth, async (user) => {
 
         function buildCatalogProducts() {
             const out = [];
+            const skipped = [];
             const now = Date.now();
             (window.state.inventory || []).forEach(p => {
-                if (p.showInCatalog === false) return;
-                const free = Math.max(0, (Number(p.stock) || 0) - getBookedPoQty(p.id));
+                if (p.showInCatalog === false) {
+                    skipped.push({ name: p.name, reason: 'kotak "Tampilkan di katalog online" tidak dicentang' });
+                    return;
+                }
+                const booked = getBookedPoQty(p.id);
+                const free = Math.max(0, (Number(p.stock) || 0) - booked);
                 const info = getClosePoInfo(p);
                 const poOpen = !!(info && !info.closed);
                 let status = null;
                 if (free > 0) status = 'READY';
                 else if (poOpen) status = 'OPEN_PO';
                 else if (info && info.closed && (now - new Date(p.closePo).getTime()) <= 14 * 86400000) status = 'CLOSE_PO';
-                if (!status) return;
+                if (!status) {
+                    let reason = 'tidak ada stok ready dan tidak ada Jadwal Close PO yang masih dibuka';
+                    if ((Number(p.stock) || 0) > 0 && booked >= (Number(p.stock) || 0)) {
+                        reason = 'stok ready (' + (Number(p.stock) || 0) + ') sudah habis terpakai pesanan PO customer (' + booked + ')';
+                    } else if (info && info.closed) {
+                        reason = 'Jadwal Close PO sudah lewat lebih dari 14 hari dan tidak ada stok ready';
+                    }
+                    skipped.push({ name: p.name, reason });
+                    return;
+                }
 
                 const normal = Number(p.regularPrice) || 0;
                 const po = Number(p.poPrice) || 0;
@@ -3285,6 +3323,7 @@ onAuthStateChanged(auth, async (user) => {
                     imgV: Number(p.imgV) || 0
                 });
             });
+            window.__catalogSkipped = skipped;
             return out;
         }
 
@@ -3326,7 +3365,14 @@ onAuthStateChanged(auth, async (user) => {
                 prof.catalogPublishedPins = pins.map(p => p.pin);
                 prof.catalogPublishedAt = new Date().toISOString();
                 saveData();
-                showToast(`Katalog dipublikasikan: ${products.length} produk, ${pins.length} PIN reseller aktif.`);
+                const skippedList = window.__catalogSkipped || [];
+                showToast(`Katalog dipublikasikan: ${products.length} produk, ${pins.length} PIN reseller aktif.` + (skippedList.length ? ` ${skippedList.length} produk tidak tampil, lihat alasannya di bawah tombol.` : ''), skippedList.length ? 'info' : 'success');
+                const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                if (skippedList.length) {
+                    document.getElementById('catalog-publish-status').innerHTML =
+                        '<span class="font-bold text-amber-800">' + skippedList.length + ' produk tidak tampil di katalog:</span><br>' +
+                        skippedList.map(x => '• <strong>' + esc(x.name) + '</strong>: ' + esc(x.reason)).join('<br>');
+                }
             } catch (err) {
                 console.error('Publikasi katalog gagal:', err);
                 const denied = err && (err.code === 'permission-denied' || /permission/i.test(err.message || ''));
@@ -3539,7 +3585,7 @@ onAuthStateChanged(auth, async (user) => {
                         if (!isNaN(d.getTime())) days = Math.round((d.getTime() - today.getTime()) / 86400000);
                     }
                     rows.push({
-                        poId: po.id, poNumber: po.poNumber, supplier: po.supplierName || '-',
+                        poId: po.id, poNumber: po.poNumber, supplier: po.supplierName || '-', productId: it.productId,
                         name: it.name, ordered, received, remaining, days,
                         etaDate: po.etaDate || '', booked: getBookedPoQty(it.productId)
                     });
@@ -3552,6 +3598,20 @@ onAuthStateChanged(auth, async (user) => {
                 return a.days - b.days;
             });
             return rows;
+        }
+
+        function buildReadyTabRowHtml(r, detailed) {
+            return r.kind === 'PRODUCT' ? buildProductPoRowHtml(r, detailed) : buildReadyRowHtml(r, detailed);
+        }
+
+        // Barang yang ditunggu: (1) item PO supplier yang belum lengkap, (2) produk yang PO-nya sudah ditutup dan belum ada stok ready
+        function getReadyTabRows() {
+            const supplier = getReadySoonRows().map(r => ({ ...r, kind: 'SUPPLIER' }));
+            const covered = new Set(supplier.map(r => r.productId).filter(Boolean));
+            const waiting = getProductPoRows()
+                .filter(r => r.closed && r.free <= 0 && !covered.has(r.p.id))
+                .map(r => ({ ...r, kind: 'PRODUCT', days: null }));
+            return [...supplier, ...waiting];
         }
 
         function buildProductPoRowHtml(r, detailed) {
@@ -3640,13 +3700,11 @@ onAuthStateChanged(auth, async (user) => {
             const tab = window.state.trackerTab || 'RUNNING';
             sel.innerHTML = tab === 'RUNNING'
                 ? `<option value="ALL">Semua PO Berjalan</option>
-                   <option value="OPEN">PO masih dibuka</option>
-                   <option value="SOON">Segera close (≤ 3 hari)</option>
-                   <option value="CLOSED">Sudah ditutup (menunggu ready)</option>`
+                   <option value="SOON">Segera close (≤ 3 hari)</option>`
                 : `<option value="ALL">Semua Barang Akan Ready</option>
                    <option value="SOON">Segera ready (≤ 7 hari)</option>
                    <option value="LATE">Terlambat</option>
-                   <option value="NOETA">ETA belum diisi</option>`;
+                   <option value="NOETA">Tanpa ETA</option>`;
             sel.value = 'ALL';
         }
 
@@ -3672,19 +3730,14 @@ onAuthStateChanged(auth, async (user) => {
 
             const body = document.getElementById('rpo-body');
             if (tab === 'RUNNING') {
-                const all = getProductPoRows();
-                const list = all.filter(r =>
-                    filter === 'ALL' ? true
-                    : filter === 'OPEN' ? !r.closed
-                    : filter === 'SOON' ? (!r.closed && r.days <= 3)
-                    : r.closed
-                );
+                const all = getProductPoRows().filter(r => !r.closed);
+                const list = all.filter(r => filter === 'SOON' ? r.days <= 3 : true);
                 document.getElementById('rpo-title').textContent = `PO Berjalan (${list.length}${filter !== 'ALL' ? ' dari ' + all.length : ''} judul)`;
                 body.innerHTML = list.length === 0
                     ? '<div class="p-8 text-center rounded-2xl border border-dashed border-amber-200 text-xs text-slate-400">Belum ada produk dengan Jadwal Close PO. Isi lewat Inventory → Edit Produk → Jadwal Close PO.</div>'
                     : list.map(r => buildProductPoRowHtml(r, true)).join('');
             } else {
-                const all = getReadySoonRows();
+                const all = getReadyTabRows();
                 const list = all.filter(r =>
                     filter === 'ALL' ? true
                     : filter === 'SOON' ? (r.days !== null && r.days >= 0 && r.days <= 7)
@@ -3694,7 +3747,7 @@ onAuthStateChanged(auth, async (user) => {
                 document.getElementById('rpo-title').textContent = `Barang Akan Ready (${list.length}${filter !== 'ALL' ? ' dari ' + all.length : ''} judul)`;
                 body.innerHTML = list.length === 0
                     ? '<div class="p-8 text-center rounded-2xl border border-dashed border-amber-200 text-xs text-slate-400">Tidak ada barang yang sedang ditunggu dari PO supplier.</div>'
-                    : list.map(r => buildReadyRowHtml(r, true)).join('');
+                    : list.map(r => buildReadyTabRowHtml(r, true)).join('');
             }
             safeIcons();
         }
@@ -3703,16 +3756,16 @@ onAuthStateChanged(auth, async (user) => {
             const listEl = document.getElementById('dash-po-tracker-list');
             if (!listEl) return;
             const tab = window.state.trackerTab || 'RUNNING';
-            const running = getProductPoRows();
-            const ready = getReadySoonRows();
+            const running = getProductPoRows().filter(r => !r.closed);
+            const ready = getReadyTabRows();
 
             document.getElementById('trk-tab-running').className = trackerTabClass(tab === 'RUNNING');
             document.getElementById('trk-tab-ready').className = trackerTabClass(tab === 'READY');
             document.getElementById('trk-count-running').textContent = running.length;
             document.getElementById('trk-count-ready').textContent = ready.length;
             document.getElementById('dash-po-tracker-sub').textContent = tab === 'RUNNING'
-                ? 'Buku yang punya Jadwal Close PO di Inventory, diurutkan dari close terdekat'
-                : 'Barang dari PO supplier yang belum lengkap, diurutkan dari ETA terdekat';
+                ? 'PO yang masih dibuka (customer masih bisa pesan), diurutkan dari close terdekat'
+                : 'Barang yang ditunggu: PO sudah ditutup atau sedang dipesan ke supplier, belum ready';
 
             const rows = tab === 'RUNNING' ? running : ready;
             if (rows.length === 0) {
@@ -3725,7 +3778,7 @@ onAuthStateChanged(auth, async (user) => {
             const more = rows.length > MAX_ROWS
                 ? `<button type="button" onclick="openRunningPOModal()" class="w-full py-1.5 text-[11px] font-bold text-lilac-700 hover:underline cursor-pointer">+ ${rows.length - MAX_ROWS} judul lainnya, lihat semua</button>`
                 : '';
-            listEl.innerHTML = rows.slice(0, MAX_ROWS).map(r => tab === 'RUNNING' ? buildProductPoRowHtml(r, false) : buildReadyRowHtml(r, false)).join('') + more;
+            listEl.innerHTML = rows.slice(0, MAX_ROWS).map(r => tab === 'RUNNING' ? buildProductPoRowHtml(r, false) : buildReadyTabRowHtml(r, false)).join('') + more;
             safeIcons();
         }
 
@@ -4209,6 +4262,27 @@ ${closeBadge}
             document.getElementById('po-est-total-amount').textContent = formatRp(totalAmt);
         }
 
+function setupPoNotaCorrection(po) {
+            const box = document.getElementById('po-nota-correction');
+            if (!box) return;
+            if (!po || !(Number(po.grandTotal) > 0)) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+            document.getElementById('po-fix-items').value = Number(po.itemsTotal) || 0;
+            document.getElementById('po-fix-shipping').value = Number(po.shippingTotal) || 0;
+            box.dataset.paid = Number(po.paidAmount) || 0;
+            recalcPoNotaCorrection();
+        }
+
+        function recalcPoNotaCorrection() {
+            const box = document.getElementById('po-nota-correction');
+            const total = (Number(document.getElementById('po-fix-items').value) || 0) + (Number(document.getElementById('po-fix-shipping').value) || 0);
+            const paid = Number(box.dataset.paid) || 0;
+            document.getElementById('po-fix-total').textContent = formatRp(total);
+            document.getElementById('po-fix-paid').textContent = formatRp(paid);
+            const rem = total - paid;
+            document.getElementById('po-fix-remaining').textContent = rem >= 0 ? formatRp(rem) : 'Kelebihan bayar ' + formatRp(-rem);
+        }
+
         function openPurchaseModal(poId = null) {
             const uniqueSuppliers = [...new Set(window.state.purchases.map(p => p.supplierName).filter(Boolean))];
             document.getElementById('supplier-history-list').innerHTML = uniqueSuppliers.map(s => `<option value="${s}">`).join('');
@@ -4226,6 +4300,7 @@ ${closeBadge}
                 document.getElementById('po-eta').value = po.etaDate || '';
                 document.getElementById('po-supplier-name').value = po.supplierName || '';
                 document.getElementById('po-notes').value = po.notes || '';
+                setupPoNotaCorrection(po);
 
                 (po.items || []).forEach(it => {
                     addPurchaseOrderRow('EXISTING', it.productId, it.orderedQty, it.baseCost, it.receivedQty || 0, it.name, it.weightGram);
@@ -4238,6 +4313,7 @@ ${closeBadge}
                 document.getElementById('po-eta').value = '';
                 document.getElementById('po-supplier-name').value = '';
                 document.getElementById('po-notes').value = '';
+                setupPoNotaCorrection(null);
 
                 if (window.state.inventory.length > 0) {
                     addPurchaseOrderRow('EXISTING');
@@ -4401,6 +4477,21 @@ ${closeBadge}
                         items,
                         status: window.state.purchases[idx].statusManual ? window.state.purchases[idx].status : (allCompleted ? 'COMPLETED' : (anyReceived ? 'PARTIAL_READY' : 'ORDERED'))
                     };
+                    const notaBox = document.getElementById('po-nota-correction');
+                    if (notaBox && !notaBox.classList.contains('hidden')) {
+                        const cur = window.state.purchases[idx];
+                        const fixItems = Math.max(0, Number(document.getElementById('po-fix-items').value) || 0);
+                        const fixShip = Math.max(0, Number(document.getElementById('po-fix-shipping').value) || 0);
+                        const grand = fixItems + fixShip;
+                        const paid = Number(cur.paidAmount) || 0;
+                        window.state.purchases[idx] = {
+                            ...cur,
+                            itemsTotal: fixItems,
+                            shippingTotal: fixShip,
+                            grandTotal: grand,
+                            paymentStatus: (grand === 0 || paid >= grand) ? 'PAID' : (paid > 0 ? 'PARTIAL' : 'UNPAID')
+                        };
+                    }
                 }
                 showToast(`Pesanan ${poNumber} berhasil diperbarui!`);
             } else {
@@ -4882,8 +4973,8 @@ ${closeBadge}
                             <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                                 ${po.status !== 'COMPLETED' ? `
                                     <button type="button" onclick="openPOReadyModal('${po.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Ceklis Ready</button>
-                                    <button type="button" onclick="openPurchaseModal('${po.id}')" class="px-2.5 py-1.5 rounded-lg bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer">Edit PO</button>
                                 ` : ''}
+                                <button type="button" onclick="openPurchaseModal('${po.id}')" class="px-2.5 py-1.5 rounded-lg bg-lilac-100 hover:bg-lilac-200 text-lilac-900 text-xs font-bold cursor-pointer">Edit PO</button>
                                 ${Number(po.grandTotal) > 0 && po.paymentStatus !== 'PAID' ? `
                                     <button type="button" onclick="openPayPOModal('${po.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">Bayar</button>
                                 ` : ''}
